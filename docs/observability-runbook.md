@@ -9,6 +9,11 @@ refresh. See the [status matrix](capability-matrix.md) and
 Sensitive content capture now defaults off in both hosted sources/manifests;
 use only synthetic diagnostics with explicit opt-in and restricted retention.
 
+The refreshed advisor targets a [dedicated Azure AI Gateway](ai-gateway.md).
+APIM metrics/policies below remain historical; they are not automatically the
+new gateway's telemetry. Configure and correlate the new gateway's identity,
+model, policy and exporter evidence separately before presenting it as live.
+
 ---
 
 ## 1. What "working" looks like

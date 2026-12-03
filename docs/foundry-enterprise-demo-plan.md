@@ -9,6 +9,12 @@ and [learning series](learning-series.md). It has **not been deployed**; Azure
 authentication/private-host access and the remaining acceptance gates must be
 completed. User implementation approval does not constitute live evidence.
 
+**Subsequent gateway decision:** the refresh now targets a dedicated standalone
+[Azure AI Gateway](ai-gateway.md) in `rg-foundry-demo`, not reuse or conversion
+of the shared APIM below. Keep this as-built architecture for rollback.
+The user-authorized temporary public Foundry deployment exception is journaled
+and reversible; dependent services and the final target remain private.
+
 ---
 
 ## 1. Executive Summary

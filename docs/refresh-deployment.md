@@ -1,8 +1,11 @@
 # Refresh deployment, evidence and rollback
 
 **Not yet deployed.** This guide applies the refresh to the existing demo; it
-does not recreate the landing zone. Run data-plane commands from the existing
-private jump host. Do not enable public access to overcome reachability errors.
+does not recreate the landing zone. Run private dependency operations from the
+existing jump host. The user subsequently authorized a **temporary Foundry-account
+public window**, with original-state restoration; this does not authorize exposing
+Search, Storage, Cosmos DB or the gateway. See [the dedicated gateway guide](ai-gateway.md)
+for that explicit exception and the new requested standalone AI Gateway target.
 Authentication and live validation were unavailable during implementation.
 
 ## 1. Establish access and capture the baseline
@@ -23,13 +26,25 @@ python -m venv .venv
 A successful preflight only reads agent metadata and index schema. Independently
 check VNet/public-access settings, deployed models/quota, agent versions,
 toolbox versions, RBAC, regional feature access and optimizer reachability.
-The script deliberately does not grant roles or alter network settings.
+Preflight does not grant roles or alter network settings. The separately gated
+`foundry-access` operation is the only explicit temporary-network operation.
 Record the original **actual serving version** for each agent and its existing
 endpoint/card/policy settings before mutation. `default_version` is not proof
 of routing when the endpoint uses `@latest`.
 
 Reinvoke the existing APIM advisor and hosted FNOL scenario, retaining response
 and correlated trace IDs. Keep this release available for rollback.
+
+### Dedicated gateway stage
+
+Follow [the AI Gateway deployment module](ai-gateway.md) before calling the
+refreshed advisor path the default. The new gateway belongs in `rg-foundry-demo`,
+Sweden Central; shared APIM remains untouched. Confirm preview private-network
+access and the Foundry integration rollout, then deploy only the additive
+gateway/PE/connection templates and run `deploy-gateway-advisor`.
+The historical `deploy_prompt_agents.py` still uses the original APIM definition:
+do not use it to perform the dedicated-gateway cutover. Retain the old definition,
+connection and captured serving version for rollback.
 
 ## 2. Add genuine IQ without rebuilding the index
 
@@ -70,7 +85,7 @@ azd env set FOUNDRY_IQ_KNOWLEDGE_SOURCE insurance-policy-source-v1
 Use `search` for the first compatibility deployment. After the direct IQ
 probe and identity checks succeed, set `POLICY_RETRIEVAL_MODE` to `iq` and
 deploy a new version. IQ failure must surface; there is no silent Search
-fallback inside an IQ run. The APIM prompt advisor and adjudicator retain
+fallback inside an IQ run. Both the original and migrated prompt advisor, and the adjudicator, retain
 their original Search toolbox; this refresh does not claim their grounding
 has changed.
 

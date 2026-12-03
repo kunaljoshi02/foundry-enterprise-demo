@@ -2,13 +2,20 @@
 
 A reference build of Microsoft Foundry Agent Service with a historically validated VNet-injected core, an existing Azure API Management gateway, and a separate public Foundry project for managed Memory preview.
 
+**Gateway refresh target:** a dedicated standalone **Azure AI Gateway** in
+`rg-foundry-demo`, not an upgrade of the shared APIM. See the
+[gateway deployment/learning module](docs/ai-gateway.md) for private-network
+and Foundry rollout gates, keyless aliases, policies, staged advisor migration
+and reversible, explicitly authorized temporary public Foundry access.
+
 > **Ignite 2026 refresh:** start with the [learning series](docs/learning-series.md),
 > [capability/status matrix](docs/capability-matrix.md), and
 > [deployment and rollback guide](docs/refresh-deployment.md).
 > See the [verification inventory](docs/refresh-verification.md) for completed
 > local work and the exact remaining blockers.
 > The refresh adds repository implementation; **it has not been deployed or verified in Azure**.
-> Live rollout is blocked on Azure authentication and access from the private jump host.
+> Live rollout is blocked on Azure authentication. Private dependency operations
+> still require the jump host; temporary public Foundry access does not expose them.
 > Existing as-built evidence below predates this refresh.
 
 > 📘 **Start here:** [`docs/foundry-enterprise-demo-plan.md`](docs/foundry-enterprise-demo-plan.md) — the full deployment plan, architecture, golden paths, demo runbook and as-built appendices.
@@ -29,6 +36,7 @@ A reference build of Microsoft Foundry Agent Service with a historically validat
 | --- | --- |
 | Agent Service + **VNet injection** | Foundry account with `publicNetworkAccess = Disabled`, delegated agent subnet, private endpoints for every dependency |
 | **APIM fronting** | Existing APIM instance serves Foundry as a BYOM model connection (`ai-gateway/gpt-4.1`) with JWT validation and token limits |
+| **Dedicated Azure AI Gateway (refresh target)** | Additive private gateway, existing-model alias, project/backend managed identities, native per-identity token/cost policies, gated Foundry connection and advisor cutover. Repository-ready; not deployed |
 | **Multi-agent / A2A** | Historical hosted Responses delegation; refreshed code sends blocking A2A 1.0 JSON-RPC and retains the narrowly scoped unsupported-target fallback |
 | **Tools & toolboxes** | Shared `insurance-tools` toolbox: semantic AI Search, Web Search, Code Interpreter, and five versioned Skills; typed A2A function in the hosted orchestrator |
 | **Memory** | Public project `ai-aigw-chat-kj-project`: `underwriter-memory-demo-store` attached to `underwriter-memory-demo`, scoped to the portal-resolved Entra identity (`OID_TID`) |
@@ -48,6 +56,7 @@ A reference build of Microsoft Foundry Agent Service with a historically validat
 docs/
   foundry-enterprise-demo-plan.md   Full plan + as-built inventory + Appendices A–F
 infra/
+  ai-gateway/                      Standalone gateway, private endpoint and gated Foundry connection
   apim/
     foundry-api-policy.xml                 API-level policy (JWT, token limit, backend, rewrite-uri)
     get-deployment-operation-policy.xml    ⚠️ Mandatory BYOM probe mock — see Appendix A
@@ -68,6 +77,8 @@ scripts/
   provision_skills.py                Upload and version Foundry Skills
   deploy_prompt_agents.py            Deploy immutable prompt-agent versions
   provision_memory_demo.py           Provision, seed and verify the public managed-Memory demo
+  refresh_demo.py                    Gated gateway advisor cutover, IQ/A2A, evaluation and temporary access
+  foundry_access.py                  Journaled account-only access window and recovery
   verify_live_agents.py              Exercise all four deployed agents
 ```
 

@@ -5,15 +5,23 @@ Use only modules with current captured evidence. Say "repository-ready,"
 Do not open with a claim that the Ignite refresh is already deployed.
 
 1. **Set the boundary.** "The claims core is privately connected; we enter
-   through the existing jump host. The advisor's inference passes through
-   APIM. That does not mean every hosted model/tool call goes through APIM.
+   through the existing jump host. The historical advisor uses shared APIM;
+   the refresh targets a dedicated standalone Azure AI Gateway. Show that
+   route only after it is deployed and evidenced. Neither route governs
+   every hosted model/tool call.
    Public telemetry ingestion is a disclosed demo exception; Memory lives
    in a different public sandbox."
+   If a deployment access window was used, restore and verify private access
+   before this claim. Public Foundry access does not make private dependencies public.
 2. **Ask what the policy says.** Show the existing semantic Search advisor,
    clause 2.3, clause 2.4, USD 500 excess and USD 5,000 trace/access limit.
    If deployed and verified, switch to the separate IQ-enabled triage run
    and show real knowledge-base references/activity. "This module uses
    model-free extractive retrieval; graphs and planning are separate."
+   With the new gateway verified, show `insurance-chat`, the two managed-identity
+   hops and an isolated identity-limit 429. State networking/Foundry rollout
+   gates; demonstrate routing/failover only with actual approved backends.
+   MCP controls and chargeback require their own configured, evidenced lab.
 3. **Report and correct a claim.** Use the synthetic holdout FNOL. Show
    skill loading, retrieval and specialist delegation. Name the protocol
    actually observed: native A2A 1.0 or hosted Responses fallback. Correct

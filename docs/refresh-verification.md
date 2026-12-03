@@ -14,6 +14,8 @@ runbooks; it does not validate this changed source.
 | Azure preflight | Failed explicitly: `DefaultAzureCredential` had no usable Azure credential, including no cached Azure PowerShell account | No refresh Azure resources or roles were changed. Resume from the private jump host after approved sign-in |
 | Dependency lock generation | `uv lock` failed on TLS handshake retrieving PyPI metadata with both system and bundled trust configurations | TLS validation was not disabled. Generate/verify `uv.lock` on the deployment host before the existing remote-build workflow |
 | Documentation/assets | Local links and holdout JSONL checked; semantic Search/A2A/version claims reconciled | Preview access and tenant feature support still require live checks |
+| Dedicated AI Gateway | Three new Bicep templates compiled; provider/model/alias/identity contracts checked against official Azure gateway labs and ARM reference | Compiler emits BCP081 because gateway resource types lack local type definitions: compilation is **not schema validation or deployment proof**. ARM what-if/validation and private-network/Foundry rollout gates remain pending |
+| Reversible public access and gateway cutover | 16 focused mocked tests plus the existing 14 refresh-tool tests passed; both new plan-only commands ran without Azure credentials | No Foundry networking/role/agent changes applied. Read-only account status failed due missing Azure credentials; restoration and actual serving route need live proof |
 
 Locally exercised SDK versions: `agent-framework-foundry` **1.16.2**,
 `agent-framework-foundry-hosting` **1.0.0b261112**, and
@@ -22,6 +24,13 @@ does not imply its Python package is non-beta.
 
 ## What remains
 
+- Sign in before opening any temporary Foundry window. The user authorized an
+  account-only exception, not public Search/Storage/Cosmos or relaxed authentication.
+  Use the journaled [access/cutover procedure](ai-gateway.md), restore the original
+  account setting, and verify denial from public and success from private clients.
+- Review a free dedicated outbound subnet, PE feature approval and Foundry gateway
+  rollout; ARM-validate/deploy the dedicated gateway in `rg-foundry-demo`, then
+  capture real identity/policy/routing evidence. No shared APIM migration has occurred.
 - Authenticate on the approved private host and inventory actual cloud
   state before applying [the deployment guide](refresh-deployment.md).
 - Build/deploy the changed agents, provision/probe IQ, verify native A2A

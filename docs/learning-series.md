@@ -10,13 +10,16 @@ repository-ready, configured and live-verified are different states.
 
 | Path | Boundary | Use |
 | --- | --- | --- |
-| Private managed core | Existing VNet-injected Foundry, private dependencies, Bastion-only jump host; advisor inference through existing APIM/BYOM | Default path. Hosted IQ uses the existing private Search endpoint. Disclose the public telemetry-ingestion demo exception |
+| Private managed core / dedicated gateway target | Existing VNet-injected Foundry and private dependencies; refreshed advisor inference through a dedicated Azure AI Gateway | Requested target after explicit networking/Foundry availability gates and runtime proof. Existing APIM is historical rollback, not a silently substituted refresh. Disclose the telemetry-ingestion exception |
 | Isolated public preview sandbox | Existing separate public Memory project; approved synthetic preferences only | Memory and explicitly approved incompatible previews. Never send private claims here as a connectivity workaround |
 | Customer-operated advanced path | Access-gated AKS/Agent Grid architecture, separately owned operations, identity, network and costs | Explain shared responsibilities; not a deployed extension or a reason to provision a cluster |
 
 Every core module uses: a named objective, a prerequisite gate, synthetic
 input, independently observable evidence, a failure exercise and rollback.
 Use [the deployment guide](refresh-deployment.md) for runnable commands.
+The [gateway module](ai-gateway.md) includes the user-authorized, bounded public
+Foundry window for deployment. Restore the original network setting before
+demonstrating private-ingress denial; dependent services remain private throughout.
 
 ## C0. Establish the baseline
 
@@ -32,6 +35,24 @@ Evidence: APIM-backed advisor response, sections 2.3/2.4, USD 500 and USD 5,000,
 correlated gateway trace, deployed version. Repeat outside the private
 boundary with an approved test identity: access must remain denied.
 Stop on access/version uncertainty; do not redeploy the foundation.
+
+### C0G. Govern inference with the dedicated AI Gateway
+
+Objective: migrate the advisor from shared APIM to the new standalone service,
+without claiming it governs every hosted call or tool.
+Follow [the gated deployment module](ai-gateway.md): explicit existing-model
+registration, `insurance-chat` alias, managed identities on both hops, native
+per-identity token/estimated-cost limits, and a separate Foundry connection.
+Confirm preview private-network and Foundry rollout support before cutover.
+
+Repeat the C0 coverage question through the migrated advisor and correlate
+project identity, alias, backend and served version. Demonstrate a denied
+caller and an isolated low-limit 429; a configuration screen is not enforcement
+evidence. Extend with routing/failover only after a second approved backend
+exists. MCP allow/block controls and telemetry/chargeback are separate gated
+exercises in the guide, not provisioned integrations.
+Roll back using the saved prior agent configuration/serving route; never modify
+the shared APIM just to demonstrate the new gateway.
 
 ## C1. Operate hosted agents within enterprise boundaries
 

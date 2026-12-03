@@ -1,4 +1,4 @@
-"""Additive Foundry refresh operations. Mutations require --apply; no network bypass."""
+"""Additive Foundry refresh. Mutations require --apply; public windows restore account access."""
 
 import argparse
 from datetime import datetime, timezone
@@ -13,6 +13,8 @@ import sys
 import time
 from urllib.parse import quote, urlsplit
 
+from foundry_access import AccessRestorationError
+
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = "https://aifoundrydemo3zbz.services.ai.azure.com/api/projects/insurance3zbz"
 SEARCH = "https://aifoundrydemo3zbzsearch.search.windows.net"
@@ -25,6 +27,23 @@ AGENTS = (
     "claims-intake-triage-agent", "coverage-settlement-adjudicator",
     "policy-coverage-advisor", "underwriting-risk-summarizer",
 )
+ACCOUNT_ID = (
+    "/subscriptions/b55aa044-0dd2-46bf-9ef5-31d5c3dee20c"
+    "/resourceGroups/rg-foundry-demo/providers/Microsoft.CognitiveServices/accounts/aifoundrydemo3zbz"
+)
+
+
+def credential_scope(url):
+    parsed = urlsplit(url)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        raise ValueError("An HTTPS Azure service endpoint is required.")
+    if parsed.hostname == "management.azure.com":
+        return "https://management.azure.com/.default"
+    if parsed.hostname.endswith(".search.windows.net"):
+        return "https://search.azure.com/.default"
+    if parsed.hostname.endswith(".services.ai.azure.com"):
+        return "https://ai.azure.com/.default"
+    raise ValueError("Unrecognized Azure service origin; refusing to send an access token.")
 
 
 class CloudError(RuntimeError):
@@ -46,11 +65,7 @@ class Client:
         from azure.core.exceptions import ClientAuthenticationError
 
         parsed = urlsplit(url)
-        scope = (
-            "https://search.azure.com/.default"
-            if parsed.hostname.endswith(".search.windows.net")
-            else "https://ai.azure.com/.default"
-        )
+        scope = credential_scope(url)
         try:
             token = self.credential.get_token(scope).token
         except ClientAuthenticationError as exc:
@@ -129,6 +144,90 @@ def contains_configuration(actual, desired):
             for key, value in desired.items()
         )
     return actual == desired
+
+
+def completed_assistant_text(response):
+    if response.get("status") != "completed" or response.get("error"):
+        raise CloudError("Response did not complete successfully.")
+    text = "\n".join(
+        part["text"]
+        for item in response.get("output", [])
+        if item.get("type") == "message" and item.get("role") == "assistant"
+        for part in item.get("content", [])
+        if part.get("type") == "output_text" and isinstance(part.get("text"), str)
+    )
+    if not text.strip() or not response.get("id"):
+        raise CloudError("Completed response lacks assistant text or response ID.")
+    return text
+
+
+def deploy_gateway_advisor(client, args):
+    if not all(re.fullmatch(r"[a-zA-Z0-9_-]+", value) for value in (args.connection, args.alias)):
+        raise ValueError("Connection and alias must be simple Azure resource names.")
+    document = json.loads((ROOT / "agents" / "prompt-agents" / "policy-coverage-advisor.json").read_text(encoding="utf-8"))
+    document["definition"]["model"] = f"{args.connection}/{args.alias}"
+    document["description"] = "Synthetic insurance coverage advisor routed through the dedicated Azure AI Gateway."
+    if not args.apply:
+        return {"status": "plan_only", "agent": document["name"], "model": document["definition"]["model"]}
+    if not args.integration_confirmed or not args.previous_serving_version:
+        raise ValueError("Confirm Foundry integration/private reachability and supply the independently observed previous serving version before --apply.")
+    agent_url = f"{args.project}/agents/{document['name']}/versions"
+    prior = client.request("GET", f"{agent_url}/{quote(args.previous_serving_version, safe='')}?api-version=v1")
+    if str(prior.get("version")) != args.previous_serving_version or not prior.get("definition"):
+        raise RuntimeError("Previous serving-version configuration could not be captured.")
+    probe = client.request("POST", f"{args.project}/openai/v1/responses", body={
+        "model": document["definition"]["model"],
+        "input": "Synthetic deployment probe: reply READY only.", "store": False,
+    })
+    completed_assistant_text(probe)
+    rollback = args.output.with_name(f"{args.output.stem}-rollback.json")
+    rollback.parent.mkdir(parents=True, exist_ok=True)
+    with rollback.open("x", encoding="utf-8") as snapshot:
+        json.dump({
+            "agent": document["name"], "version": prior["version"],
+            "description": prior.get("description", ""), "definition": prior["definition"],
+        }, snapshot, indent=2)
+    desired = {"description": document["description"], "definition": document["definition"]}
+    created = client.request("POST", f"{agent_url}?api-version=v1", body=desired)
+    version = created.get("version")
+    if version is None:
+        raise RuntimeError("Agent-version creation returned no version; inspect the saved rollback file.")
+    verified = client.request("GET", f"{agent_url}/{quote(str(version), safe='')}?api-version=v1")
+    if not contains_configuration(verified, desired):
+        raise RuntimeError("Created agent version differs from requested configuration; inspect the saved rollback file.")
+    return {
+        "status": "version_created_serving_route_not_verified", "agent": document["name"],
+        "version": version, "model": document["definition"]["model"],
+        "model_probe_response_id": probe["id"], "rollback_file": str(rollback),
+        "previous_serving_version_source": "operator_supplied_configuration_read_back",
+        "remaining_gates": ["actual serving version", "cited Search answer", "gateway identity/policy/telemetry evidence"],
+    }
+
+
+def foundry_access(client, args):
+    from foundry_access import account_url, read_account, restore_access, run_with_public_access
+
+    account_url(args.resource_id)
+    if args.action == "run" and not args.run:
+        raise ValueError("--action run requires --run followed by a bounded command and its arguments.")
+    if args.action != "run" and args.run:
+        raise ValueError("--run is only valid with --action run.")
+    if args.action != "status" and not args.apply:
+        return {
+            "status": "plan_only", "action": args.action, "resource_id": args.resource_id,
+            "journal": str(args.journal), "authentication_and_dependencies": "unchanged",
+        }
+    if args.action == "run":
+        return run_with_public_access(client, args.resource_id, args.journal, args.run, args.window_seconds)
+    if args.action == "restore":
+        return restore_access(client, args.resource_id, args.journal)
+    properties = read_account(client, args.resource_id)
+    return {
+        "status": "account_configuration_read",
+        "publicNetworkAccess": properties["publicNetworkAccess"],
+        "disableLocalAuth": properties.get("disableLocalAuth"),
+        "firewall_default_action": (properties.get("networkAcls") or {}).get("defaultAction"),
+    }
 
 
 def provision_iq(client, args):
@@ -304,17 +403,7 @@ def evaluate(client, args):
             try:
                 response = client.request("POST", url, body=body)
                 elapsed = round(time.monotonic() - started, 3)
-                if response.get("status") != "completed" or response.get("error"):
-                    raise CloudError("Response did not complete successfully.")
-                text = "\n".join(
-                    part["text"]
-                    for item in response.get("output", [])
-                    if item.get("type") == "message" and item.get("role") == "assistant"
-                    for part in item.get("content", [])
-                    if part.get("type") == "output_text" and isinstance(part.get("text"), str)
-                )
-                if not text or not response.get("id"):
-                    raise CloudError("Completed response lacks assistant text or response ID.")
+                text = completed_assistant_text(response)
                 previous = response["id"]
                 checks = output_checks(text, turn)
                 results.append({
@@ -403,6 +492,19 @@ def main(argv=None):
     a2a = commands.add_parser("provision-a2a")
     a2a.add_argument("--agent", default="coverage-settlement-adjudicator")
     a2a.add_argument("--apply", action="store_true")
+    gateway = commands.add_parser("deploy-gateway-advisor")
+    gateway.add_argument("--connection", default="aigw-insurance3zbz-model-gateway")
+    gateway.add_argument("--alias", default="insurance-chat")
+    gateway.add_argument("--integration-confirmed", action="store_true")
+    gateway.add_argument("--previous-serving-version")
+    gateway.add_argument("--apply", action="store_true")
+    access = commands.add_parser("foundry-access")
+    access.add_argument("--action", choices=("status", "run", "restore"), default="status")
+    access.add_argument("--resource-id", default=ACCOUNT_ID)
+    access.add_argument("--journal", type=Path, default=ROOT / ".artifacts" / "foundry-access.json")
+    access.add_argument("--apply", action="store_true")
+    access.add_argument("--window-seconds", type=int, default=900)
+    access.add_argument("--run", nargs=argparse.REMAINDER)
     evaluation = commands.add_parser("evaluate")
     evaluation.add_argument("--dataset", type=Path, required=True)
     evaluation.add_argument("--agent", default="claims-intake-triage-agent")
@@ -429,19 +531,25 @@ def main(argv=None):
         operations = {
             "preflight": preflight, "provision-iq": provision_iq,
             "query-iq": query_iq, "provision-a2a": provision_a2a, "evaluate": evaluate,
+            "deploy-gateway-advisor": deploy_gateway_advisor, "foundry-access": foundry_access,
         }
         if args.command == "compare":
             result.update(compare_reports(args))
-        elif args.command.startswith("provision-") and not args.apply:
+        elif (
+            args.command.startswith("provision-") or args.command == "deploy-gateway-advisor"
+            or (args.command == "foundry-access" and args.action != "status")
+        ) and not args.apply:
             result.update(operations[args.command](None, args))
         else:
             client = Client()
             result.update(operations[args.command](client, args))
-    except (CloudError, ValueError, OSError, RuntimeError, ImportError) as exc:
+    except (CloudError, ValueError, OSError, RuntimeError, ImportError, subprocess.SubprocessError) as exc:
         # Persist an explicit failure, never service response bodies or credential diagnostics.
         result.update(status="failed", error_type=type(exc).__name__)
-        if isinstance(exc, (CloudError, ValueError)):
+        if isinstance(exc, (CloudError, ValueError, AccessRestorationError)):
             result["error"] = str(exc)
+        if isinstance(exc, AccessRestorationError):
+            print(str(exc), file=sys.stderr)
         print(f"Refresh blocked: {type(exc).__name__}. See local evidence and deployment guide.", file=sys.stderr)
     finally:
         if client is not None:

@@ -5,12 +5,16 @@ platform contract, not verified support in this tenant, region, model or private
 topology. Repository implementation is not deployment evidence.
 
 **Deployment status:** no refresh resource changes have been applied. Azure
-authentication was unavailable; private data-plane access also requires the
-existing jump host. The original deployed build is historical evidence only.
+authentication was unavailable; private dependency access also requires the
+existing jump host. A user-authorized temporary public Foundry window is
+implemented but has not been opened. The original deployed build is historical evidence only.
 
 | Capability | Platform status / source | Repository implementation | Live gate / alternative |
 | --- | --- | --- | --- |
 | Private hosted core and APIM/BYOM | Existing build | Preserved; no foundation, DNS or APIM policy replacement | Reinvoke original advisor and both hosted agents from private host. APIM governs routed inference only |
+| Standalone Azure AI Gateway | [GA service announcement][gateway] | New `aigateways@2026-11-01` template, managed-identity backend, existing-model alias and native identity token/cost policies; **not deployed** | Requested replacement for the advisor's shared-APIM route. Review regional pricing. Only routed traffic is governed |
+| Gateway private network / Foundry connected models | [Private networking preview][gateway-network]; [Foundry integration rolling out][gateway-foundry] | Separate PE/DNS and explicitly gated project-connection templates; model probe, prior-version rollback snapshot and advisor-version creation | Subscription PE approval, empty delegated outbound subnet, private DNS/route proof, Foundry feature availability and actual serving-version evidence. Template deployment cannot bypass rollout |
+| Temporary public Foundry deployment access | Explicitly authorized account-only exception | Journal before mutation; keyless-only account; bounded command with restoration/recovery; firewall, auth and dependencies unchanged | Azure sign-in still missing, so **no setting changed**. Process/host crash needs journal recovery. Verify private denial/continued private workflow afterward |
 | Incoming A2A 1.0 | GA; [current endpoint contract][a2a] supersedes the announcement's hosted-endpoint caveat | Blocking single-turn `SendMessage`, explicit version header, terminal-state checks, precise historical fallback; additive endpoint CLI | Agent card, successful native response, caller RBAC and negative caller test. Hosted 0.3, `GetTask`, task/context continuation and immediate return are unsupported |
 | Tools, Toolbox and versioned skills | [Tools announcement][tools] | Existing shared toolbox and five skills retained | Trace actual skill loads and tool calls; a catalog listing is not execution evidence. Private Copilot client needs the same network and identity access |
 | Foundry IQ source/base retrieval | GA [knowledge bases][iq] | Non-destructive source/base provisioning, cited retrieval probe and opt-in hosted tool; stable Search API `2026-10-01` | Search Service Contributor for provisioning; Index Data Reader for retrieval; private reachability. Existing Search remains default |
@@ -60,3 +64,6 @@ existing jump host. The original deployed build is historical evidence only.
 [improve]: https://azure.microsoft.com/en-us/blog/continuous-improvement-comes-to-microsoft-foundry/
 [optimizer]: https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/make-agent-optimizer-ready
 [memory]: https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/what-is-memory
+[gateway]: https://techcommunity.microsoft.com/blog/IntegrationsonAzureBlog/azure-ai-gateway-is-now-generally-available-ship-faster-stay-in-control/4572644
+[gateway-network]: https://github.com/Azure/aigateway/tree/main/labs/18-private-networking
+[gateway-foundry]: https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/ai-gateway
