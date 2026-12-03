@@ -17,6 +17,7 @@ services:
             OTEL_SERVICE_NAME: coverage-settlement-adjudicator
             AZURE_AI_MODEL_DEPLOYMENT_NAME: ${AZURE_AI_MODEL_DEPLOYMENT_NAME}
             TOOLBOX_ENDPOINT: ${TOOLBOX_ENDPOINT}
+            ENABLE_SENSITIVE_DATA: "false"
         codeConfiguration:
             dependencyResolution: remote_build
             entryPoint: main.py

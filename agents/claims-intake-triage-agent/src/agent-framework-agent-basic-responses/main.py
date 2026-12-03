@@ -3,6 +3,7 @@ import asyncio
 import json
 import os
 import uuid
+from pathlib import Path
 from typing import Annotated
 
 import httpx
@@ -10,20 +11,28 @@ from agent_framework import Agent
 from agent_framework.foundry import FoundryChatClient
 from agent_framework_foundry_hosting import FoundryToolbox, ResponsesHostServer
 from azure.identity import DefaultAzureCredential
+from azure.ai.agentserver.optimization import load_config
 from pydantic import Field
 
 from agent_protocols import (
-    extract_a2a_text,
+    build_a2a_request,
     extract_responses_text,
     is_hosted_agent_a2a_unsupported,
+    require_a2a_success,
     responses_url_from_a2a_url,
+)
+from policy_retrieval import (
+    require_evidence,
+    retrieval_request,
+    retrieval_settings,
+    retrieval_url,
 )
 
 # --- Observability: export OpenTelemetry traces/metrics to Application Insights ---
 _APPINSIGHTS_CS = os.environ.get("APPLICATIONINSIGHTS_CONNECTION_STRING")
 if _APPINSIGHTS_CS:
     os.environ.setdefault("ENABLE_OTEL", "true")
-    os.environ.setdefault("ENABLE_SENSITIVE_DATA", "true")
+    os.environ.setdefault("ENABLE_SENSITIVE_DATA", "false")
     _obs_ready = False
     try:
         from agent_framework.observability import setup_observability
@@ -79,7 +88,7 @@ async def load_insurance_skill(
 ) -> str:
     """Load the current version of an insurance skill from the Foundry toolbox."""
     if skill_name not in _SKILLS:
-        return "Unknown skill. Allowed values: " + ", ".join(sorted(_SKILLS))
+        raise ValueError("Unknown skill. Allowed values: " + ", ".join(sorted(_SKILLS)))
     token = _credential.get_token("https://ai.azure.com/.default").token
     payload = {
         "jsonrpc": "2.0",
@@ -99,9 +108,12 @@ async def load_insurance_skill(
     response.raise_for_status()
     result = response.json()
     if "error" in result:
-        return "Skill load failed: " + json.dumps(result["error"])
+        raise RuntimeError("The toolbox returned a skill-load error.")
     content = result.get("result", {}).get("contents", [])
-    return "\n".join(item.get("text", "") for item in content if item.get("text"))
+    text = "\n".join(item.get("text", "") for item in content if item.get("text"))
+    if not text:
+        raise RuntimeError("The toolbox returned no skill content.")
+    return text
 
 
 async def adjudicate_claim(
@@ -112,32 +124,23 @@ async def adjudicate_claim(
 ) -> str:
     """Send a claim to the coverage-settlement-adjudicator specialist agent over A2A and return its coverage decision, rationale and indicative settlement."""
     token = _credential.get_token("https://ai.azure.com/.default").token
-    payload = {
-        "jsonrpc": "2.0",
-        "id": str(uuid.uuid4()),
-        "method": "message/send",
-        "params": {
-            "message": {
-                "role": "user",
-                "parts": [{"kind": "text", "text": claim_summary}],
-                "messageId": str(uuid.uuid4()),
-                "kind": "message",
-            },
-            "configuration": {"blocking": True},
-        },
-    }
+    payload = build_a2a_request(claim_summary)
     async with httpx.AsyncClient(timeout=180.0) as http:
         resp = await http.post(
             ADJUDICATOR_A2A_URL,
-            headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
+            headers={
+                "Authorization": "Bearer " + token,
+                "Content-Type": "application/json",
+                "A2A-Version": "1.0",
+            },
             json=payload,
         )
     if resp.status_code >= 400:
-        return "Adjudicator call failed with HTTP " + str(resp.status_code) + ": " + resp.text[:500]
+        raise RuntimeError(f"Adjudicator call failed with HTTP {resp.status_code}.")
     data = resp.json()
     if "error" in data:
         if not is_hosted_agent_a2a_unsupported(data["error"]):
-            return "Adjudicator returned an A2A error: " + json.dumps(data["error"])
+            raise RuntimeError("Adjudicator returned an A2A error; no coverage decision.")
 
         responses_url = responses_url_from_a2a_url(ADJUDICATOR_A2A_URL)
         print(
@@ -155,13 +158,12 @@ async def adjudicate_claim(
                 json={"input": claim_summary},
             )
         if fallback.status_code >= 400:
-            return (
-                "Adjudicator Responses fallback failed with HTTP "
-                + str(fallback.status_code)
-                + ": "
-                + fallback.text[:500]
+            raise RuntimeError(
+                f"Adjudicator Responses fallback failed with HTTP {fallback.status_code}."
             )
         fallback_data = fallback.json()
+        if fallback_data.get("status") != "completed" or fallback_data.get("error"):
+            raise RuntimeError("Adjudicator Responses fallback did not complete.")
         text = extract_responses_text(fallback_data)
         if text:
             print(
@@ -172,62 +174,58 @@ async def adjudicate_claim(
                 flush=True,
             )
             return text
-        return (
-            "Adjudicator Responses fallback returned no assistant text: status="
-            + str(fallback_data.get("status", "unknown"))
+        raise RuntimeError("Adjudicator Responses fallback returned no assistant content.")
+    return require_a2a_success(data)
+
+
+async def retrieve_policy_evidence(
+    question: Annotated[str, Field(description="Policy question including product, peril and endorsement facts.")],
+) -> str:
+    """Retrieve cited insurance evidence from the configured Foundry IQ knowledge base."""
+    settings = retrieval_settings()
+    if settings is None:
+        raise RuntimeError("Foundry IQ retrieval is not configured.")
+    endpoint, knowledge_base, source = settings
+    token = _credential.get_token("https://search.azure.com/.default").token
+    async with httpx.AsyncClient(timeout=60.0) as http:
+        response = await http.post(
+            retrieval_url(endpoint, knowledge_base),
+            headers={"Authorization": f"Bearer {token}"},
+            json=retrieval_request(question, source),
         )
-
-    result = data.get("result")
-    text = extract_a2a_text(result)
-    if text:
-        return text
-
-    state = result.get("status", {}).get("state") if isinstance(result, dict) else None
-    return "Adjudicator A2A response contained no text: state=" + str(state or "unknown")
-
-
-INSTRUCTIONS = """You are the Claims Intake & Triage Orchestrator for a commercial and personal lines insurer.
-
-For every incoming claim notification (FNOL):
-1. CLASSIFY: line of business (auto, property, liability, specialty), peril, and urgency (P1 emergency / P2 standard / P3 low).
-2. EXTRACT entities: policy number, claimant, date of loss, date reported, location, estimated loss, injuries, third parties.
-3. DETECT red flags: late reporting, prior similar claims, inconsistent narrative, coverage lapse indicators.
-4. ROUTE: fast-track (simple, low value, clear coverage) vs complex (injury, liability dispute, large loss, suspected fraud).
-5. GROUND: use the policy search tool before delegation. Select the insuring clause,
-   relevant definitions, exclusions, conditions, excesses, and limits.
-6. DELEGATE: you MUST call adjudicate_claim for every claim, passing all extracted
-   facts plus the verbatim clauses returned by policy search. Report its decision
-   verbatim in your Adjudicator Findings section.
-7. Use the code interpreter tool for reserve, depreciation or deductible arithmetic when useful.
-8. Call load_insurance_skill("claims-tone") before drafting claimant-facing text and
-   load_insurance_skill("regulatory-disclosure") before presenting a recommendation.
-
-Always answer with these sections:
-- Triage Summary
-- Extracted Entities
-- Red Flags
-- Routing Decision
-- Adjudicator Findings (from the specialist agent)
-- Recommended Next Actions
-
-Be concise and factual. Never invent policy wording. List missing facts under Recommended Next Actions.
-"""
+    response.raise_for_status()
+    return json.dumps(require_evidence(response.json()))
 
 
 async def main():
+    config = load_config(config_dir=str(Path(__file__).parent / ".agent_configs"))
+    if config is None or not config.model or not config.instructions:
+        raise RuntimeError("A valid optimizer baseline with model and instructions is required.")
+    tools = [adjudicate_claim, load_insurance_skill]
+    grounding = retrieval_settings()
+    if grounding is not None:
+        tools.append(retrieve_policy_evidence)
+    config.apply_tool_descriptions(tools)
+    instructions = config.compose_instructions()
+    if grounding is not None:
+        instructions += "\nUse retrieve_policy_evidence for grounding. Never silently substitute Search if IQ fails."
+    print(f"Agent config source={config.source}; model={config.model}", flush=True)
     toolbox = FoundryToolbox(_credential)
 
     client = FoundryChatClient(
         project_endpoint=os.environ["FOUNDRY_PROJECT_ENDPOINT"],
-        model=os.environ["AZURE_AI_MODEL_DEPLOYMENT_NAME"],
+        model=config.model,
         credential=_credential,
     )
 
     agent = Agent(
         client=client,
-        instructions=INSTRUCTIONS,
-        tools=[toolbox, adjudicate_claim, load_insurance_skill],
-        default_options={"store": False},
+        instructions=instructions,
+        tools=[toolbox, *tools],
+        default_options={
+            "store": False,
+            **({"temperature": config.temperature} if config.temperature is not None else {}),
+        },
     )
 
     server = ResponsesHostServer(agent)

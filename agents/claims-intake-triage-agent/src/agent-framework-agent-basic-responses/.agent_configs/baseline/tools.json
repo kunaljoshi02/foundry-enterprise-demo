@@ -1,0 +1,42 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "adjudicate_claim",
+      "description": "Obtain the specialist's coverage recommendation and indicative settlement. Pass complete claim facts and verbatim retrieved policy clauses; never use this tool as payment or settlement approval.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "claim_summary": {
+            "type": "string",
+            "description": "Extracted and corrected claim facts, missing evidence and verbatim retrieved clauses with section references, limits and excesses."
+          }
+        },
+        "required": ["claim_summary"]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "load_insurance_skill",
+      "description": "Load a reviewed current insurance skill from the shared toolbox. Load claims-tone before claimant-facing text and regulatory-disclosure before recommendations.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "skill_name": {
+            "type": "string",
+            "enum": [
+              "claims-tone",
+              "regulatory-disclosure",
+              "adjudication-rationale",
+              "underwriting-appetite",
+              "customer-comms-tone"
+            ]
+          }
+        },
+        "required": ["skill_name"]
+      }
+    }
+  }
+]

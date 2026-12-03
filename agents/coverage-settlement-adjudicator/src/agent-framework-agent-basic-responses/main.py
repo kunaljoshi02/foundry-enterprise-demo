@@ -19,7 +19,7 @@ from pydantic import Field
 _APPINSIGHTS_CS = os.environ.get("APPLICATIONINSIGHTS_CONNECTION_STRING")
 if _APPINSIGHTS_CS:
     os.environ.setdefault("ENABLE_OTEL", "true")
-    os.environ.setdefault("ENABLE_SENSITIVE_DATA", "true")
+    os.environ.setdefault("ENABLE_SENSITIVE_DATA", "false")
     _obs_ready = False
     try:
         from agent_framework.observability import setup_observability

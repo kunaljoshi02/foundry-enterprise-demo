@@ -3,7 +3,11 @@
 **Audience:** Customer-facing enterprise demo (insurance vertical)
 **Subscription:** `ME-MngEnvMCAP013979-joshikunal-1` (`b55aa044-0dd2-46bf-9ef5-31d5c3dee20c`)
 **Region:** Sweden Central (pinned by the existing APIM landing zone)
-**Status:** ✅ **CORE SOLUTION DEPLOYED AND VALIDATED.** Infrastructure, 2 hosted agents, 2 prompt agents, Search grounding, five Skills, the shared toolbox, Memory, A2A, APIM and telemetry are live. OBO plumbing is deployed but requires an interactive signed-in user; evaluation/optimizer execution is intentionally pending user approval. See **Section 1A — As-Built Inventory** for the verified boundary.
+**Status:** Historical as-built record, not a fresh validation. The Ignite 2026
+repository refresh is described in the [capability matrix](capability-matrix.md)
+and [learning series](learning-series.md). It has **not been deployed**; Azure
+authentication/private-host access and the remaining acceptance gates must be
+completed. User implementation approval does not constitute live evidence.
 
 ---
 
@@ -30,7 +34,8 @@ The build is based on **template 19 (`19-private-network-agent-tools`)** as the 
 
 ## 1A. As-Built Inventory (deployed & validated)
 
-Everything below exists in the subscription today and has been smoke-tested.
+The inventory below records the original smoke-tested deployment. Resource and
+serving-version state must be read back before deploying the refresh.
 
 ### 1A.1 Core platform
 
@@ -83,7 +88,7 @@ Everything below exists in the subscription today and has been smoke-tested.
 | OBO toolbox | `underwriting-obo-tools` | Isolates the user-token source so an unavailable entitlement or missing user token cannot break claims tools |
 | Search index | `contoso-policy-wordings` | 36 synthetic Home, Motor and Liability clauses; semantic configuration plus 1,536-dimensional vectors |
 | Skills | `claims-tone`, `regulatory-disclosure`, `adjudication-rationale`, `underwriting-appetite`, `customer-comms-tone` | Real v1/default Foundry Skills exposed as `skill://.../SKILL.md` resources |
-| Agent delegation | typed `adjudicate_claim` hosted-agent function | Checks the JSON-RPC envelope, then uses the hosted Responses endpoint because the current service supports prompt agents—not hosted agents—as native A2A targets |
+| Agent delegation | typed `adjudicate_claim` hosted-agent function | Original evidence used hosted Responses fallback after a legacy A2A error. Refreshed code uses explicit A2A 1.0; fresh live verification is pending |
 | OBO connection | `underwriter-obo-profile` | `UserEntraToken` against Agent 365 Me MCP. Provisioned; application-identity invocation is rejected by design |
 | Public Memory project | `ai-aigw-chat-kj-project` | Existing public project used because managed Memory preview does not support VNet integration |
 | Memory store | `underwriter-memory-demo-store` | Chat model `gpt-4.1-mini`, embedding `text-embedding-3-small`; user profile, chat summary, and procedural memory enabled |
@@ -97,13 +102,13 @@ Everything below exists in the subscription today and has been smoke-tested.
 | --- | --- | --- |
 | VNet injection, private endpoints, APIM peering | ✅ Verified | Foundry public access disabled; calls run from the Bastion-only jump host |
 | APIM/BYOM model governance | ✅ Verified | Advisor v10 uses `ai-gateway/gpt-4.1`; APIM emits token metrics |
-| Search / Foundry IQ grounding | ✅ Verified | `contoso-policy-wordings`; advisor and both hosted agents returned clause-grounded answers |
+| Semantic Search grounding | Historically verified | `contoso-policy-wordings`; not evidence of IQ knowledge-base retrieval, query planning or graphs |
 | Toolbox | ✅ Verified | Live `tools/list`: Search, Web Search, Code Interpreter; live `resources/list`: five Skills |
 | Skills | ✅ Verified | Hosted traces include `load_insurance_skill`; returned current `SKILL.md` text |
-| Hosted A2A | ✅ Verified | Triage v8 → adjudicator v6 using blocking `message/send` |
+| Hosted delegation | Historically verified | Hosted Responses fallback; legacy `message/send` is not proof of successful native hosted A2A |
 | Memory | ✅ Verified (public project) | Three scoped preferences stored and recalled across conversations by `underwriter-memory-demo` |
 | OBO | ⚠️ User-context gated | Connection/toolbox/agent wiring exists. Managed-identity test returns `signed-in user required`; use the Foundry portal or an end-user-authenticated client |
-| Evaluations / Agent Optimizer | ⏳ Not run | Requires an explicit choice of suite source and approval before generating/running evaluation assets |
+| Evaluations / Agent Optimizer | Live execution pending | Refreshed executable output-contract runner and config loader exist; completed cloud runs and reviewed promotion still require evidence |
 | Fabric IQ, private custom MCP, File Search, Guardrails API, routines | ◻ Golden-path extensions | Documented architecture options, not deployed in this demo |
 
 ---
@@ -433,9 +438,9 @@ If either returns a public IP, the private DNS zone link is missing.
 | 3 | **Toolboxes** | `insurance-tools` shared by hosted agents; OBO isolated in `underwriting-obo-tools` to prevent one failing source poisoning all tools | Foundry toolbox service |
 | 4 | **MCP** | Live toolbox MCP endpoints plus Agent 365 `UserEntraToken`; private ACA custom MCP is a golden-path extension | Foundry toolboxes |
 | 5 | **Memory** | Managed long-term memory store; agent recalls policyholder preferences and prior claims across sessions. **Requires an embedding deployment** (`text-embedding-3-small`) | Project-owned storage |
-| 6 | **Foundry IQ** | Live knowledge grounding over 36 policy clauses via AI Search; Fabric IQ/Work IQ remain optional golden-path extensions | Azure AI Search |
+| 6 | **Search / Foundry IQ** | Original semantic Search over 36 clauses; refresh adds optional real IQ source/base retrieval, not yet deployed | Existing Search index + additive IQ resources |
 | 7 | **Developer Experience** | `azd ai agent` scaffold → local run → deploy → invoke; VS Code on jump host; CI/CD pipeline; agent versioning | Jump host + `azd` |
-| 8 | **Identity** | Account + project system-assigned MI; agents run server-side as the project MI | Entra ID |
+| 8 | **Identity** | Account/project managed identities, distinct agent instance identities and delegated end-user identity are different principals; check the actual caller on each hop | Entra ID |
 | 9 | **Permissions** | Least-privilege RBAC: `Foundry User`, `Cognitive Services User`, `AcrPull`, Search/Cosmos data-plane roles | Azure RBAC |
 | 10 | **Auth** | Entra ID only, `disableLocalAuth`; token audience `https://ai.azure.com`; APIM `validate-azure-ad-token` | APIM + Foundry |
 | 11 | **OBO** | `UserEntraToken` MCP is wired to the underwriting agent. Requires an interactive end-user token; service identities are rejected by design | Isolated MCP toolbox |
@@ -523,7 +528,11 @@ Adapted from the official `golden-path` reference in `foundry-samples`. Both pat
 
 ### 9.1 Hosted agents — multi-agent claims solution
 
-Two hosted agents run in the agent subnet and form an **orchestrator + specialist** pattern. The current Foundry service rejects a hosted agent as a native A2A target, so the orchestrator detects that JSON-RPC error and delegates through the specialist's private hosted Responses endpoint. A prompt-agent specialist is the golden path when native A2A itself is the capability being demonstrated.
+Two hosted agents form an **orchestrator + specialist** pattern. The original
+deployment used a Responses fallback after a legacy A2A rejection. Current
+documentation supports hosted A2A 1.0 blocking single-turn requests; refreshed
+code explicitly selects that version and retains the narrow compatibility
+fallback. Neither the refreshed protocol nor IQ path has fresh live evidence.
 
 ```
    Claimant / adjuster (via jump host or channel)
@@ -647,10 +656,10 @@ The two hosted agents bind to `insurance-tools`; the advisor uses its prompt-age
 
 | Time | Segment | Shows |
 | --- | --- | --- |
-| 0–5 | Architecture walkthrough on the diagram | VNet injection, PEs, peering, APIM, zero public surface |
+| 0–5 | Architecture walkthrough on the diagram | Private core, PEs, peering and scoped APIM; disclose public telemetry ingestion and separate public Memory |
 | 5–8 | Show the project endpoint failing from your laptop, then connect via Bastion → `vm-jump-foundry` and load the same URL | Network isolation is real, not configured-on-paper |
 | 8–13 | `azd ai agent` scaffold → `azd provision` → `azd deploy` for a hosted agent | Developer Experience |
-| 13–20 | `policy-coverage-advisor` — washing-machine escape-of-water answer with exact clauses, USD 500 excess and USD 5,000 trace-and-access limit. Show its APIM trace. | Foundry IQ, Search, APIM, Trust & Safety |
+| 13–20 | `policy-coverage-advisor` — washing-machine escape-of-water answer with exact clauses, USD 500 excess and USD 5,000 trace-and-access limit. Show its APIM trace. | Semantic Search, APIM, grounding guidance; demonstrate IQ separately only after verification |
 | 20–28 | FNOL → `claims-intake-triage-agent` → A2A → `coverage-settlement-adjudicator`, end to end | Agent Service, Tools, Toolboxes, A2A multi-agent |
 | 28–31 | Switch to public `ai-aigw-chat-kj-project`; open `underwriter-memory-demo` and ask for saved preferences in a new conversation. | **Managed Memory**, user scope, cross-conversation recall |
 | 31–34 | Return to private `insurance3zbz`; run `underwriting-risk-summarizer` from an end-user-authenticated client and contrast it with managed-identity rejection. | OBO, Identity, Web, Code Interpreter |
@@ -737,6 +746,13 @@ These four appendices capture issues that cost real debugging time. Treat them a
 
 ## Appendix B — A2A target limitation and hosted-agent fallback
 
+**Historical limitation:** this appendix retains the original 0.3 debugging
+evidence. The [current endpoint contract](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/enable-agent-to-agent-endpoint)
+now permits hosted A2A **1.0**, blocking single-turn `SendMessage` only.
+Unversioned requests still select 0.3. The refresh sends the correct 1.0
+payload/header, rejects failed/incomplete tasks and retains the precise
+unsupported-target fallback. Deployment verification is pending.
+
 An HTTP 200 from the A2A endpoint confirms only that the JSON-RPC request was transported. Always inspect the response body for an `error` member.
 
 The live hosted-to-hosted test returned:
@@ -757,8 +773,8 @@ The live hosted-to-hosted test returned:
 
 **Golden paths:**
 
-1. Use a **prompt agent** as the target when native Foundry A2A is the demo objective.
-2. Use the **hosted Responses protocol** for a hosted orchestrator calling a hosted specialist.
+1. Use explicit **A2A 1.0** for supported prompt/hosted targets, observing hosted single-turn restrictions and verifying native success.
+2. Retain the proven **hosted Responses protocol** as the controlled compatibility path until tenant support is validated.
 3. Keep the JSON-RPC envelope check even when HTTP status is 200, and log protocol, response ID, and terminal status without logging claim content.
 
 ## Appendix C — Agent Memory

@@ -1,6 +1,15 @@
 # Microsoft Foundry — Enterprise Demo (Insurance)
 
-A **deployed and validated** reference build of Microsoft Foundry Agent Service with a VNet-injected core, an existing Azure API Management gateway, and a separate public Foundry project for the managed-Memory preview that currently does not support VNet integration.
+A reference build of Microsoft Foundry Agent Service with a historically validated VNet-injected core, an existing Azure API Management gateway, and a separate public Foundry project for managed Memory preview.
+
+> **Ignite 2026 refresh:** start with the [learning series](docs/learning-series.md),
+> [capability/status matrix](docs/capability-matrix.md), and
+> [deployment and rollback guide](docs/refresh-deployment.md).
+> See the [verification inventory](docs/refresh-verification.md) for completed
+> local work and the exact remaining blockers.
+> The refresh adds repository implementation; **it has not been deployed or verified in Azure**.
+> Live rollout is blocked on Azure authentication and access from the private jump host.
+> Existing as-built evidence below predates this refresh.
 
 > 📘 **Start here:** [`docs/foundry-enterprise-demo-plan.md`](docs/foundry-enterprise-demo-plan.md) — the full deployment plan, architecture, golden paths, demo runbook and as-built appendices.
 >
@@ -20,14 +29,16 @@ A **deployed and validated** reference build of Microsoft Foundry Agent Service 
 | --- | --- |
 | Agent Service + **VNet injection** | Foundry account with `publicNetworkAccess = Disabled`, delegated agent subnet, private endpoints for every dependency |
 | **APIM fronting** | Existing APIM instance serves Foundry as a BYOM model connection (`ai-gateway/gpt-4.1`) with JWT validation and token limits |
-| **Multi-agent / A2A** | `claims-intake-triage-agent` orchestrates and calls `coverage-settlement-adjudicator` over A2A JSON-RPC |
+| **Multi-agent / A2A** | Historical hosted Responses delegation; refreshed code sends blocking A2A 1.0 JSON-RPC and retains the narrowly scoped unsupported-target fallback |
 | **Tools & toolboxes** | Shared `insurance-tools` toolbox: semantic AI Search, Web Search, Code Interpreter, and five versioned Skills; typed A2A function in the hosted orchestrator |
 | **Memory** | Public project `ai-aigw-chat-kj-project`: `underwriter-memory-demo-store` attached to `underwriter-memory-demo`, scoped to the portal-resolved Entra identity (`OID_TID`) |
 | **Identity / permissions** | System-assigned managed identities, per-agent instance identities, `Foundry User` for toolbox access, `Search Index Data Reader`, and `Foundry Agent Consumer` for A2A |
 | **OBO** | Isolated `underwriting-obo-tools` toolbox and `underwriter-obo-profile` `UserEntraToken` connection; requires an interactive signed-in user and intentionally fails for application identities |
 | **Observability** | App Insights + Log Analytics traces and metrics; public ingestion enabled for the demo, with AMPLS documented as the production path |
 | **Developer experience** | `azd ai agent` scaffold → provision → deploy, from a Bastion-only jump host |
-| **Trust & safety** | Grounding rules, clause citation, fraud escalation, protected-class flagging in agent instructions |
+| **Trust & safety** | Grounding rules and skills guide behavior, not enforced business authorization. An Audit-default hosted egress policy template is provided but not attached or verified |
+| **Foundry IQ** | Optional real knowledge-source/knowledge-base retrieval over the existing index; model-free extractive mode, not query planning or graphs |
+| **Continuous improvement** | Executable output-contract evaluation, multi-turn holdout, optimizer config loader and reviewed comparison; live runs, trace gates and promotion remain pending |
 
 ---
 
@@ -74,7 +85,9 @@ scripts/
 
 **Proven flow:** FNOL → triage agent → `adjudicate_claim` function tool → A2A capability probe → hosted-agent Responses fallback → adjudicator → decision surfaced in the triage response.
 
-**Verified live:** the triage agent loaded `claims-tone` and `regulatory-disclosure`, queried `contoso-policy-wordings`, delegated to the hosted adjudicator, and returned its grounded decision. Foundry currently returns HTTP 200 with JSON-RPC error `HostedAgentNotSupported` when a hosted agent is used as an A2A target, so v9 detects that envelope and retries through the adjudicator's hosted Responses endpoint. The public `underwriter-memory-demo` stored three scoped preferences and recalled their consolidated profile in a new conversation. OBO remains in the private project and requires an interactive signed-in user.
+**Historically verified:** the triage agent loaded skills, queried the semantic Search index and delegated through the hosted Responses fallback. The public Memory agent recalled scoped preferences across conversations. OBO requires a signed-in user.
+
+**Current platform contract:** hosted A2A now supports blocking, single-turn **1.0** `SendMessage` calls. An unversioned request still selects 0.3 and can return the historical unsupported-target error. The refreshed code sets `A2A-Version: 1.0`, validates task completion, and never treats HTTP 200 alone as success. This new path requires fresh tenant validation; see [current documentation](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/enable-agent-to-agent-endpoint).
 
 ---
 
@@ -83,7 +96,7 @@ scripts/
 These cost real debugging time. Each is documented in full in the plan appendices.
 
 1. **APIM must implement the deployment-metadata probe** (Appendix A). Foundry validates a BYOM connection with `GET {target}/deployments/{model}` and **no `api-version`**. It must return an *ARM Cognitive Services deployment resource* shape, not an OpenAI-style object. Without it, every call fails with a bare `NotFound`.
-2. **A2A HTTP 200 does not mean agent success** (Appendix B): inspect the JSON-RPC body. The current service rejects hosted-agent A2A targets with `HostedAgentNotSupported`; the orchestrator uses the hosted Responses protocol as a controlled fallback. Use a prompt agent when demonstrating native Foundry A2A.
+2. **A2A HTTP 200 does not mean agent success** (Appendix B): inspect the JSON-RPC body and terminal task state. Hosted targets require explicit 1.0, single-turn blocking requests. Keep the historical fallback until the native path is verified.
 3. **Managed Memory preview does not support VNet integration or BYOM model connections** (Appendix C). This demo therefore uses the existing public `ai-aigw-chat-kj-project` for native Memory while keeping the enterprise claims solution private.
 
 ---

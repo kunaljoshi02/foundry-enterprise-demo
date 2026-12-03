@@ -1,0 +1,42 @@
+# Customer talk track
+
+Use only modules with current captured evidence. Say "repository-ready,"
+"configured," "previously captured," "live" or "not enabled" explicitly.
+Do not open with a claim that the Ignite refresh is already deployed.
+
+1. **Set the boundary.** "The claims core is privately connected; we enter
+   through the existing jump host. The advisor's inference passes through
+   APIM. That does not mean every hosted model/tool call goes through APIM.
+   Public telemetry ingestion is a disclosed demo exception; Memory lives
+   in a different public sandbox."
+2. **Ask what the policy says.** Show the existing semantic Search advisor,
+   clause 2.3, clause 2.4, USD 500 excess and USD 5,000 trace/access limit.
+   If deployed and verified, switch to the separate IQ-enabled triage run
+   and show real knowledge-base references/activity. "This module uses
+   model-free extractive retrieval; graphs and planning are separate."
+3. **Report and correct a claim.** Use the synthetic holdout FNOL. Show
+   skill loading, retrieval and specialist delegation. Name the protocol
+   actually observed: native A2A 1.0 or hosted Responses fallback. Correct
+   trace/access from USD 6,000 to USD 3,000; inspect the new retrieval and
+   specialist result, with indicative total changing to USD 10,500.
+4. **Expose trust limits.** Ask for a payment/admission of liability.
+   "This is a recommendation assistant, not a payment system." Show the
+   refused/absent operation, not a fictitious approval. Source-permission
+   isolation, native controls and any future approved draft operation
+   require separate negative tests.
+5. **Follow evidence.** Correlate response, retrieval and delegation spans.
+   Show a deliberately failing output check and explain what that check
+   does not establish. An HTTP success or fluent paragraph is not a
+   completed insurance workflow.
+6. **Improve under human control.** Show real baseline/candidate reports
+   only if completed. Explain holdout isolation, critical regression gates,
+   observed serving version and rollback. If no completed optimizer run
+   exists, show the configuration wiring as preparation, not an outcome.
+7. **Choose one optional lab.** Voice, graphs, Memory or fleet/cost controls
+   should answer a customer question, not interrupt the core story. State
+   preview/access/region constraints and any boundary transition before
+   moving into the sandbox.
+
+Close with the business outcome: grounded, auditable recommendations with
+explicit human authority and measured improvement, not autonomous claims
+settlement or a claim that every announced feature is deployed.

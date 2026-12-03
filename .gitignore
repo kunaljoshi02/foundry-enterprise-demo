@@ -16,6 +16,8 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+*.egg-info/
+.artifacts/
 
 # OS
 .DS_Store

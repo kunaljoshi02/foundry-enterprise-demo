@@ -1,6 +1,48 @@
 from collections.abc import Mapping, Sequence
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from uuid import uuid4
+
+
+def build_a2a_request(text: str) -> dict[str, Any]:
+    """A2A 1.0 blocking single-turn request, including hosted-target support."""
+    if not text.strip():
+        raise ValueError("An adjudication request must contain claim facts.")
+    return {
+        "jsonrpc": "2.0",
+        "id": str(uuid4()),
+        "method": "SendMessage",
+        "params": {
+            "message": {
+                "messageId": str(uuid4()),
+                "role": "ROLE_USER",
+                "parts": [{"text": text}],
+            },
+            "configuration": {"returnImmediately": False},
+        },
+    }
+
+
+def require_a2a_success(envelope: Mapping[str, Any]) -> str:
+    if "error" in envelope:
+        raise RuntimeError("A2A returned a JSON-RPC error; no decision was completed.")
+    result = envelope.get("result")
+    if not isinstance(result, Mapping):
+        raise RuntimeError("A2A returned no result.")
+    task = result.get("task", result)
+    if "task" in result or "status" in result or "artifacts" in result:
+        status = task.get("status") if isinstance(task, Mapping) else None
+        state = status.get("state") if isinstance(status, Mapping) else None
+        if state not in {"completed", "TASK_STATE_COMPLETED"}:
+            raise RuntimeError(f"A2A task did not complete successfully: {state}.")
+    else:
+        message = result.get("message", result)
+        if not isinstance(message, Mapping) or message.get("role") not in {"agent", "ROLE_AGENT"}:
+            raise RuntimeError("A2A returned no assistant message.")
+    text = extract_a2a_text(result)
+    if not text:
+        raise RuntimeError("A2A returned no completed assistant content.")
+    return text
 
 
 def _text_from_parts(parts: object) -> list[str]:
@@ -11,7 +53,7 @@ def _text_from_parts(parts: object) -> list[str]:
     for part in parts:
         if not isinstance(part, Mapping):
             continue
-        if part.get("kind") == "text" or part.get("type") in {"text", "output_text"}:
+        if "text" in part:
             text = part.get("text")
             if isinstance(text, str) and text:
                 texts.append(text)
@@ -21,6 +63,9 @@ def _text_from_parts(parts: object) -> list[str]:
 def extract_a2a_text(result: object) -> str | None:
     if not isinstance(result, Mapping):
         return None
+    for key in ("task", "message"):
+        if isinstance(result.get(key), Mapping):
+            return extract_a2a_text(result[key])
 
     texts = []
     artifacts = result.get("artifacts")
@@ -46,7 +91,7 @@ def extract_a2a_text(result: object) -> str | None:
     history = result.get("history")
     if isinstance(history, Sequence) and not isinstance(history, (str, bytes)):
         for message in reversed(history):
-            if isinstance(message, Mapping) and message.get("role") == "agent":
+            if isinstance(message, Mapping) and message.get("role") in {"agent", "ROLE_AGENT"}:
                 texts.extend(_text_from_parts(message.get("parts")))
                 if texts:
                     return "\n".join(texts)
@@ -61,7 +106,11 @@ def extract_responses_text(response: object) -> str | None:
     output = response.get("output")
     if isinstance(output, Sequence) and not isinstance(output, (str, bytes)):
         for item in output:
-            if not isinstance(item, Mapping) or item.get("type") != "message":
+            if (
+                not isinstance(item, Mapping)
+                or item.get("type") != "message"
+                or item.get("role", "assistant") != "assistant"
+            ):
                 continue
             texts.extend(_text_from_parts(item.get("content")))
     return "\n".join(texts) if texts else None
@@ -71,9 +120,20 @@ def is_hosted_agent_a2a_unsupported(error: object) -> bool:
     if not isinstance(error, Mapping):
         return False
     data = error.get("data")
+    details = data.get("details", []) if isinstance(data, Mapping) else []
+    if not isinstance(details, list):
+        details = []
     return (
         isinstance(data, Mapping)
-        and data.get("code") == "HostedAgentNotSupported"
+        and (
+            data.get("code") == "HostedAgentNotSupported"
+            or data.get("reason") == "HOSTED_AGENT_NOT_SUPPORTED"
+            or any(
+                isinstance(detail, Mapping)
+                and detail.get("reason") == "HOSTED_AGENT_NOT_SUPPORTED"
+                for detail in details
+            )
+        )
     )
 
 

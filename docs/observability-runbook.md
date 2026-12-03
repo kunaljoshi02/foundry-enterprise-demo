@@ -3,6 +3,12 @@
 Companion to `foundry-enterprise-demo-plan.md`. Everything here was discovered while
 making traces, metrics and memory actually work end-to-end on the VNet-injected demo.
 
+**Historical evidence:** counts and traces below predate the Ignite 2026
+refresh. See the [status matrix](capability-matrix.md) and
+[deployment guide](refresh-deployment.md) for what still needs live proof.
+Sensitive content capture now defaults off in both hosted sources/manifests;
+use only synthetic diagnostics with explicit opt-in and restricted retention.
+
 ---
 
 ## 1. What "working" looks like
@@ -46,8 +52,11 @@ Prompt-agent spans appear under `cloud_RoleName=responsesapi`:
 - `invoke_agent underwriter-memory-demo:1` + `memory_command_preview_call` — the public-project Memory command firing
 - `invoke_agent policy-coverage-advisor:3` + `chat ai-gateway/gpt-4.1` — the APIM/BYOM path
 
-That single screenshot proves toolbox, A2A multi-agent, memory, and the APIM gateway
-in one view. It is the strongest single visual in the demo.
+This historical tree shows hosted delegation through **Responses fallback**,
+not successful native A2A. A refreshed native run must show explicit A2A 1.0
+and completed task/message content without the fallback span. Correlate the
+specific response/trace IDs; a screenshot or HTTP 200 alone does not establish
+grounding, authorization or current serving version.
 
 ---
 

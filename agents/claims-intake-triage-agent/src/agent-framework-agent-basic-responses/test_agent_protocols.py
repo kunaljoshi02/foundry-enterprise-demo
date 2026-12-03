@@ -1,14 +1,55 @@
 import unittest
 
 from agent_protocols import (
+    build_a2a_request,
     extract_a2a_text,
     extract_responses_text,
     is_hosted_agent_a2a_unsupported,
     responses_url_from_a2a_url,
+    require_a2a_success,
 )
 
 
 class AgentProtocolTests(unittest.TestCase):
+    def test_builds_blocking_single_turn_v1_request(self):
+        request = build_a2a_request("Synthetic claim L-2044")
+        self.assertEqual(request["method"], "SendMessage")
+        self.assertEqual(request["params"]["message"]["role"], "ROLE_USER")
+        self.assertEqual(request["params"]["message"]["parts"], [{"text": "Synthetic claim L-2044"}])
+        self.assertFalse(request["params"]["configuration"]["returnImmediately"])
+        self.assertNotIn("contextId", request["params"]["message"])
+        self.assertNotIn("taskId", request["params"]["message"])
+
+    def test_extracts_v1_task_result(self):
+        envelope = {"result": {"task": {
+            "status": {"state": "TASK_STATE_COMPLETED"},
+            "artifacts": [{"parts": [{"text": "conditional recommendation"}]}],
+        }}}
+        self.assertEqual(require_a2a_success(envelope), "conditional recommendation")
+
+    def test_rejects_failed_and_incomplete_tasks_even_with_artifacts(self):
+        for state in ("failed", "working", "input-required", "TASK_STATE_FAILED"):
+            with self.subTest(state=state), self.assertRaises(RuntimeError):
+                require_a2a_success({"result": {"task": {
+                    "status": {"state": state},
+                    "artifacts": [{"parts": [{"text": "not a completed decision"}]}],
+                }}})
+
+    def test_rejects_jsonrpc_error_on_http_success(self):
+        with self.assertRaises(RuntimeError):
+            require_a2a_success({"error": {"code": -32099}})
+
+    def test_identifies_v1_unsupported_reason(self):
+        self.assertTrue(is_hosted_agent_a2a_unsupported({
+            "data": {"reason": "HOSTED_AGENT_NOT_SUPPORTED"},
+        }))
+
+    def test_does_not_extract_user_input_as_assistant_output(self):
+        self.assertIsNone(extract_responses_text({"output": [{
+            "type": "message", "role": "user",
+            "content": [{"type": "input_text", "text": "not an answer"}],
+        }]}))
+
     def test_extracts_a2a_artifact_text(self):
         result = {
             "artifacts": [
