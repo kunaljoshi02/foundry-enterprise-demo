@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from foundry_access import AccessRestorationError, restore_access, run_with_public_access
-from refresh_demo import ACCOUNT_ID, credential_scope, deploy_gateway_advisor
+from refresh_demo import ACCOUNT_ID, credential_scope, deploy_gateway_advisor, preflight
 
 
 class PublicAccessTests(unittest.TestCase):
@@ -123,6 +123,55 @@ class PublicAccessTests(unittest.TestCase):
             run_with_public_access(self.client, ACCOUNT_ID + "/projects/test", self.journal, ["python"])
         self.client.request.assert_not_called()
 
+    @patch("foundry_access.subprocess.run")
+    def test_single_ip_window_restores_firewall_without_enabling_all_networks(self, run):
+        baseline = deepcopy(self.properties["networkAcls"])
+        def verify_window(*args, **kwargs):
+            self.assertEqual(self.properties["publicNetworkAccess"], "Enabled")
+            self.assertEqual(self.properties["networkAcls"]["defaultAction"], "Deny")
+            self.assertEqual(self.properties["networkAcls"]["ipRules"], [{"value": "8.8.8.8"}])
+        run.side_effect = verify_window
+        run_with_public_access(self.client, ACCOUNT_ID, self.journal, ["python"], allow_ip="8.8.8.8")
+        self.assertEqual(self.properties["networkAcls"], baseline)
+        self.assertEqual(self.properties["publicNetworkAccess"], "Disabled")
+
+    @patch("foundry_access.subprocess.run")
+    def test_preexisting_ip_rule_is_not_removed(self, run):
+        rule = {"value": "8.8.8.8"}
+        self.properties["networkAcls"]["ipRules"].append(rule)
+        run_with_public_access(self.client, ACCOUNT_ID, self.journal, ["python"], allow_ip="8.8.8.8")
+        self.assertEqual(self.properties["networkAcls"]["ipRules"], [rule])
+        self.assertIsNone(json.loads(self.journal.read_text())["added_ip_rule"])
+
+    @patch("foundry_access.subprocess.run")
+    def test_external_firewall_rule_is_preserved_and_reported_after_closing(self, run):
+        external = {"value": "1.1.1.1"}
+        run.side_effect = lambda *a, **k: self.properties["networkAcls"]["ipRules"].append(external)
+        with self.assertRaises(AccessRestorationError):
+            run_with_public_access(self.client, ACCOUNT_ID, self.journal, ["python"], allow_ip="8.8.8.8")
+        self.assertEqual(self.properties["publicNetworkAccess"], "Disabled")
+        self.assertEqual(self.properties["networkAcls"]["ipRules"], [external])
+
+    def test_ip_allowance_rejects_private_multicast_ipv6_and_ranges_before_any_cloud_call(self):
+        for value in ("10.0.0.1", "224.0.0.1", "2001:4860:4860::8888", "8.8.8.0/24"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                run_with_public_access(self.client, ACCOUNT_ID, self.journal, ["python"], allow_ip=value)
+        self.client.request.assert_not_called()
+
+    @patch("foundry_access.subprocess.run")
+    def test_malformed_external_firewall_still_closes_and_verifies_public_access(self, run):
+        for index, value in enumerate((None, {}, {"defaultAction": "Deny", "ipRules": None})):
+            with self.subTest(firewall=value):
+                self.properties["networkAcls"] = {"defaultAction": "Deny", "ipRules": []}
+                journal = self.journal.with_name(f"malformed-{index}.json")
+                run.side_effect = lambda *a, **k: self.properties.update(networkAcls=deepcopy(value))
+                with self.assertRaises(AccessRestorationError) as error:
+                    run_with_public_access(self.client, ACCOUNT_ID, journal, ["python"], allow_ip="8.8.8.8")
+                self.assertIn("firewall rules need manual review", str(error.exception.__cause__))
+                self.assertEqual(self.properties["publicNetworkAccess"], "Disabled")
+                self.assertEqual(self.client.request.call_args.args[0], "GET")
+                self.assertFalse(json.loads(journal.read_text())["restored"])
+
 
 class GatewayAdvisorTests(unittest.TestCase):
     def setUp(self):
@@ -195,6 +244,23 @@ class GatewayAdvisorTests(unittest.TestCase):
         for url in ("http://management.azure.com", "https://management.azure.com.evil.example", "https://example.com"):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 credential_scope(url)
+
+    def test_foundry_only_preflight_does_not_probe_or_claim_private_search(self):
+        self.args.foundry_only = True
+        self.client.request.side_effect = None
+        self.client.request.return_value = {"default_version": "7"}
+        result = preflight(self.client, self.args)
+        self.assertEqual(result["status"], "foundry_metadata_read")
+        self.assertEqual(result["scope"], "foundry_metadata_only")
+        self.assertEqual(result["search_index"], "not_checked_private_dependency")
+        self.assertFalse(result["private_network_verified"])
+        self.assertTrue(all("/agents/" in call.args[1] for call in self.client.request.call_args_list))
+
+    def test_foundry_only_preflight_preserves_access_denials_as_blocked(self):
+        from refresh_demo import CloudError
+        self.args.foundry_only = True
+        self.client.request.side_effect = CloudError("Denied", 403)
+        self.assertEqual(preflight(self.client, self.args)["status"], "blocked")
 
 
 if __name__ == "__main__":

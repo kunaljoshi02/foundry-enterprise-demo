@@ -13,9 +13,11 @@ and reversible, explicitly authorized temporary public Foundry access.
 > [deployment and rollback guide](docs/refresh-deployment.md).
 > See the [verification inventory](docs/refresh-verification.md) for completed
 > local work and the exact remaining blockers.
-> The refresh adds repository implementation; **it has not been deployed or verified in Azure**.
-> Live rollout is blocked on Azure authentication. Private dependency operations
-> still require the jump host; temporary public Foundry access does not expose them.
+> **Application/gateway refresh is not yet deployed.** A separate private-DNS
+> repair is now deployed in `rg-foundry-demo`: Foundry and Search private metadata
+> reads work from the jump host, and public access is disabled.
+> Azure sign-in works; the new gateway's Private Endpoint feature enrollment is
+> **Pending Microsoft approval**. Shared APIM is unchanged.
 > Existing as-built evidence below predates this refresh.
 
 > 📘 **Start here:** [`docs/foundry-enterprise-demo-plan.md`](docs/foundry-enterprise-demo-plan.md) — the full deployment plan, architecture, golden paths, demo runbook and as-built appendices.
@@ -61,6 +63,8 @@ infra/
     foundry-api-policy.xml                 API-level policy (JWT, token limit, backend, rewrite-uri)
     get-deployment-operation-policy.xml    ⚠️ Mandatory BYOM probe mock — see Appendix A
   bicep/
+    private-dns-repair.bicep               Scoped repair for existing demo endpoint DNS groups
+    private-dns-repair.bicepparam          Discovery-verified six-zone/four-endpoint bindings
     demo.bicepparam                        Parameters used against foundry-samples template 19
     get-existing-resources.ps1             Helper for discovering landing-zone resources
 agents/

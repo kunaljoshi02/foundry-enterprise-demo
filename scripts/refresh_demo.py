@@ -57,7 +57,8 @@ class Client:
         import httpx
         from azure.identity import DefaultAzureCredential
 
-        self.credential = DefaultAzureCredential()
+        # A cold Az.Accounts start can exceed the SDK's default subprocess deadline.
+        self.credential = DefaultAzureCredential(process_timeout=60)
         self.http = httpx.Client(timeout=180, follow_redirects=False)
 
     def request(self, method, url, *, body=None, headers=None):
@@ -216,9 +217,12 @@ def foundry_access(client, args):
         return {
             "status": "plan_only", "action": args.action, "resource_id": args.resource_id,
             "journal": str(args.journal), "authentication_and_dependencies": "unchanged",
+            "temporary_single_ip_rule_requested": args.allow_ip is not None,
         }
     if args.action == "run":
-        return run_with_public_access(client, args.resource_id, args.journal, args.run, args.window_seconds)
+        return run_with_public_access(
+            client, args.resource_id, args.journal, args.run, args.window_seconds, args.allow_ip,
+        )
     if args.action == "restore":
         return restore_access(client, args.resource_id, args.journal)
     properties = read_account(client, args.resource_id)
@@ -339,6 +343,13 @@ def preflight(client, args):
                 "agent": name, "status": "blocked",
                 "http_status": exc.status, "error": str(exc),
             })
+    if args.foundry_only:
+        return {
+            "status": "blocked" if any(c["status"] == "blocked" for c in checks) else "foundry_metadata_read",
+            "agents": checks, "scope": "foundry_metadata_only",
+            "search_index": "not_checked_private_dependency",
+            "private_network_verified": False,
+        }
     index = client.request(
         "GET", f"{args.search}/indexes('contoso-policy-wordings')?api-version={SEARCH_API}"
     )
@@ -480,7 +491,11 @@ def main(argv=None):
     parser.add_argument("--search", default=os.environ.get("AZURE_AI_SEARCH_ENDPOINT", SEARCH))
     parser.add_argument("--output", type=Path, required=True, help="Local redacted evidence JSON.")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("preflight")
+    preflight_command = commands.add_parser("preflight")
+    preflight_command.add_argument(
+        "--foundry-only", action="store_true",
+        help="Inspect agent metadata only; explicitly exclude private Search reachability.",
+    )
     for name in ("provision-iq", "query-iq"):
         command = commands.add_parser(name)
         command.add_argument("--source", default="insurance-policy-source-v1")
@@ -504,6 +519,7 @@ def main(argv=None):
     access.add_argument("--journal", type=Path, default=ROOT / ".artifacts" / "foundry-access.json")
     access.add_argument("--apply", action="store_true")
     access.add_argument("--window-seconds", type=int, default=900)
+    access.add_argument("--allow-ip", help="Optional single public IPv4 address to allow only during this window.")
     access.add_argument("--run", nargs=argparse.REMAINDER)
     evaluation = commands.add_parser("evaluate")
     evaluation.add_argument("--dataset", type=Path, required=True)

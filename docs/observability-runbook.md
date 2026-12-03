@@ -14,6 +14,12 @@ APIM metrics/policies below remain historical; they are not automatically the
 new gateway's telemetry. Configure and correlate the new gateway's identity,
 model, policy and exporter evidence separately before presenting it as live.
 
+**Access repair:** the current deployment added six demo-owned private DNS zones/
+links and populated four previously empty endpoint DNS groups. Normal private
+Foundry metadata/Search schema reads now return 200; this is not new inference
+or trace evidence. Public Foundry test windows were closed and public reads
+remain denied. The dedicated gateway is still waiting for PE feature approval.
+
 ---
 
 ## 1. What "working" looks like

@@ -7,6 +7,24 @@ is the historical APIM definition; the new deployment operation reuses its
 instructions/Search tool while explicitly selecting the dedicated connection.
 No new model deployment, runtime key or subscription-wide role is created.
 
+**Live access update, 2026-12-03:** Azure sign-in now works. Local public
+Foundry probes still received `403` firewall denials, including a bounded
+single-IP attempt; both windows restored the original private-only state
+and removed their temporary rule. A separate private-path diagnosis found
+four existing **empty** endpoint DNS groups. Deployment
+`foundry-private-dns-refresh` repaired them using six new demo-owned private
+zones/links. The existing jump host now resolves Foundry, Search, Blob and
+Cosmos DB to private addresses; normal authenticated Foundry agent metadata
+and Search schema reads returned **200 without DNS overrides**. An
+authenticated request from outside the private network still returned 403.
+
+The dedicated gateway is still not created. Its documented
+`Microsoft.Network/AllowPrivateEndpoints` enrollment was requested and is
+**Pending** Microsoft approval. Request support for **Azure AI Gateway** with
+summary **Enable private endpoints for Azure AI Gateway**; registration is
+not approval. No shared APIM, ACR DNS, models, agent versions or gateway
+connections were changed in this access-repair stage.
+
 ## Product and availability boundary
 
 [Azure AI Gateway is now a standalone GA service][announcement], previously
@@ -138,14 +156,25 @@ serving-route or Search-tool proof.
 The user explicitly authorized a temporary exception for the **existing Foundry
 account only**. This supersedes the earlier blanket "never enable public" rollout
 instruction, not the final private architecture. Sign-in remains mandatory.
-The helper changes only `publicNetworkAccess`; it requires key authentication
-already disabled, keeps Entra/RBAC, firewall rules and private endpoints intact,
+By default the helper changes only `publicNetworkAccess`; it requires key authentication
+already disabled, keeps Entra/RBAC, existing firewall rules and private endpoints intact,
 and does not touch Search, Storage, Cosmos DB, the gateway or the public Memory
 project. Existing firewall denies and local private DNS can still block access.
 Do not widen them or expose dependencies silently.
 
+An explicit `--allow-ip <public-IPv4>` temporarily appends one rule to an
+existing deny-by-default firewall, without changing its default action.
+Restoration removes only that added rule, preserving pre-existing and concurrent
+rules; unexpected concurrent changes are reported for review. CIDR ranges,
+private addresses and IPv6 are rejected. This is a limited public-network
+exception, not evidence that a VNet-injected project accepts public agent calls.
+The deployment client also allows a longer SDK subprocess timeout for cold
+Azure PowerShell starts; that timeout persisted after the user signed in.
+
 ```powershell
 python .\scripts\refresh_demo.py --output .\.artifacts\access-status.json foundry-access --action status
+# Explicit metadata-only scope: never probes or opens the private Search endpoint.
+python .\scripts\refresh_demo.py --output .\.artifacts\metadata-only.json preflight --foundry-only
 # No --apply: plan only, no Azure authentication or changes.
 python .\scripts\refresh_demo.py --output .\.artifacts\access-plan.json foundry-access --action run --run python .\scripts\refresh_demo.py --output .\.artifacts\gateway-advisor.json deploy-gateway-advisor --integration-confirmed --previous-serving-version "<version>" --apply
 # Actual bounded window: records original state BEFORE opening, restores in finally.
@@ -167,6 +196,24 @@ Restoring `Disabled` does not remove existing private endpoints.
 Public Foundry access can support local agent configuration/Foundry calls, but
 does **not** make direct private Search/IQ operations, the jump host, or the new
 gateway publicly reachable. Continue those stages from the private network.
+
+### Private DNS repair and rollback
+
+The deployed repair is reproducible from
+`infra\bicep\private-dns-repair.bicep` and its `.bicepparam` file. Inputs were
+discovered from each existing service's `privateLinkResources`, checked against
+subscription DNS ownership, and reviewed in ARM what-if: six new zones, six new
+VNet links, four existing empty DNS-group updates, **no other resource changes**.
+The deployment uses Incremental mode in `rg-foundry-demo`. It does not modify
+the shared landing zone, existing ACR DNS group or any public-access setting.
+
+Before reusing these files elsewhere, inventory actual groups and namespaces;
+never overwrite a populated/centrally managed group. DNS zones are billable.
+For this deployment's rollback, restore only the four groups' previously empty
+`privateDnsZoneConfigs`, then remove only these six new links/zones after checking
+references. Do not delete the private endpoints, VNet or resource group.
+That rollback restores the previously broken DNS baseline; it is not a recovery
+to a working private application.
 
 ## 5. Show the new capabilities with evidence
 

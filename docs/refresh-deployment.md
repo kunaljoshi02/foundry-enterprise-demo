@@ -1,12 +1,16 @@
 # Refresh deployment, evidence and rollback
 
-**Not yet deployed.** This guide applies the refresh to the existing demo; it
+**Application/gateway refresh not yet deployed.** This guide applies the refresh to the existing demo; it
 does not recreate the landing zone. Run private dependency operations from the
 existing jump host. The user subsequently authorized a **temporary Foundry-account
 public window**, with original-state restoration; this does not authorize exposing
 Search, Storage, Cosmos DB or the gateway. See [the dedicated gateway guide](ai-gateway.md)
 for that explicit exception and the new requested standalone AI Gateway target.
-Authentication and live validation were unavailable during implementation.
+Authentication and live validation were unavailable during initial implementation.
+Sign-in now works. A separate demo-owned DNS repair is deployed and verified:
+normal private Foundry metadata and Search schema reads return 200 from the jump
+host. The new gateway remains blocked on Private Endpoint enrollment
+**Pending Microsoft approval**; see the linked guide for the actual live state.
 
 ## 1. Establish access and capture the baseline
 
