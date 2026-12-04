@@ -6,7 +6,7 @@ param gatewayName string = 'aigw-insurance3zbz'
 
 param location string = 'swedencentral'
 param foundryAccountName string = 'aifoundrydemo3zbz'
-param deploymentName string = 'gpt-4.1'
+param modelDeploymentName string = 'gpt-4.1'
 param aliasName string = 'insurance-chat'
 
 @description('Required reviewed subnet ID: empty dedicated /27 or larger, same region/subscription, delegated to Microsoft.App/environments.')
@@ -20,8 +20,8 @@ param dailyBudgetUsd int
 @minValue(1)
 param tokensPerMinute int = 20000
 
-@description('Keep disabled for the final private topology. An inbound private endpoint must be provisioned separately.')
-@allowed(['Disabled'])
+@description('Disabled by default. Enabled is an explicit temporary public-ingress deployment choice; backend routing stays private.')
+@allowed(['Disabled', 'Enabled'])
 param publicNetworkAccess string = 'Disabled'
 
 resource account 'Microsoft.CognitiveServices/accounts@2026-09-01' existing = {
@@ -79,16 +79,16 @@ resource provider 'Microsoft.ApiManagement/aigateways/workspaces/modelProviders@
 
 resource model 'Microsoft.ApiManagement/aigateways/workspaces/modelProviders/models@2026-11-01' = {
   parent: provider
-  name: deploymentName
+  name: modelDeploymentName
   properties: {
-    displayName: deploymentName
+    displayName: modelDeploymentName
     supportedEndpoints: [
       '/openai/v1/chat/completions'
       '/openai/v1/responses'
     ]
     deployment: {
-      resourceId: '${account.id}/deployments/${deploymentName}'
-      modelName: deploymentName
+      resourceId: '${account.id}/deployments/${modelDeploymentName}'
+      modelName: modelDeploymentName
     }
   }
 }

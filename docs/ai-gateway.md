@@ -1,11 +1,40 @@
 # Dedicated Azure AI Gateway: deployment and learning module
 
-**Requested target, not deployed:** `aigw-insurance3zbz` in **`rg-foundry-demo`,
+**Deployment target:** `aigw-insurance3zbz` in **`rg-foundry-demo`,
 Sweden Central**. Keep the existing shared `apim-ailz-kj` in `rg-ai-landing-zone`
 and its Foundry connection untouched for rollback. The existing advisor JSON
 is the historical APIM definition; the new deployment operation reuses its
 instructions/Search tool while explicitly selecting the dedicated connection.
-No new model deployment, runtime key or subscription-wide role is created.
+No new model deployment, application runtime key or subscription-wide role is created.
+
+**Live deployment, 2026-12-04:** `insurance-ai-gateway-public` succeeded.
+The runtime base URL is
+`https://aigw-insur-irenxk7v5qclw.swedencentral-01.ai.gateway.azure.com/default/models/openai/v1`,
+model alias `insurance-chat`. Entra-authenticated Chat Completions and Responses
+both returned 200 with the expected synthetic answers; anonymous and invalid-token
+requests returned 401. The gateway's managed identity reaches existing
+`gpt-4.1-2025-04-14` over the dedicated outbound subnet while Foundry, Search,
+Storage and Cosmos public access remain Disabled.
+
+The initial runtime returned 503 `App replicas are not ready` despite ARM
+Succeeded. After an identical networking PATCH and subsequent startup, inference
+worked; this does not establish whether the PATCH or elapsed startup time fixed
+readiness. Do not equate ARM success with runtime readiness.
+The signed-in user has AI Gateway Models User on the alias only. No application
+runtime key was created or retrieved; the service did create its built-in active
+`master` subscription. These checks used Entra tokens, not that built-in key;
+this is not a claim that the service disables all key authentication.
+Token/cost policies were read back, not deliberately exhausted.
+Foundry project connection and advisor cutover remain pending; shared APIM is
+unchanged. Private ingress is deferred, not required for this public phase.
+
+**Public-ingress decision, 2026-12-04:** the user explicitly authorized deploying
+the gateway publicly now, with private ingress later. This supersedes the
+private-ingress deployment gate below, not the private Foundry backend or Entra
+authentication. `gateway.bicep` retains a safe `Disabled` default;
+`public-demo.bicepparam` explicitly selects `Enabled`, 20,000 tokens/minute and
+$5/day in estimated model usage per identity. These are demo allowances, not a
+total invoice cap. No public Foundry window is needed.
 
 **Live access update, 2026-12-03:** Azure sign-in now works. Local public
 Foundry probes still received `403` firewall denials, including a bounded
@@ -18,7 +47,7 @@ Cosmos DB to private addresses; normal authenticated Foundry agent metadata
 and Search schema reads returned **200 without DNS overrides**. An
 authenticated request from outside the private network still returned 403.
 
-The dedicated gateway is still not created. Its documented
+At the end of the 2026-12-03 access-repair stage, the gateway was not created. Its documented
 `Microsoft.Network/AllowPrivateEndpoints` enrollment was requested and is
 **Pending** Microsoft approval. Request support for **Azure AI Gateway** with
 summary **Enable private endpoints for Azure AI Gateway**; registration is
@@ -38,7 +67,8 @@ Link are preview. Private endpoints require subscription access approved by
 Microsoft. The [official networking lab][network] documents
 `Microsoft.Network/AllowPrivateEndpoints`; registering it yourself does not
 bypass approval. **Do not deploy an unusable private gateway before checking
-this access.** Do not silently substitute a public gateway.
+this access.** The explicitly authorized public-ingress alternative above skips
+gateway Private Link only; outbound VNet integration still reaches private Foundry.
 
 Foundry's connected-model integration is rolling out. [Microsoft Learn][foundry]
 explicitly says aliases cannot be exposed to Agent Service until that integration
@@ -89,10 +119,39 @@ reconfigure shared landing-zone DNS.
 
 ## 2. Provision only demo-owned gateway assets
 
-Required inputs below are deliberately not populated with guessed network/budget
+For a new environment, required inputs below must not use guessed network/budget
 values. Set `$BackendSubnetId`, `$DailyBudgetUsd`, and `$PeSubnetName` from the
 reviewed inventory. The budget is an **estimated daily model cost per authenticated
 identity in USD**, not a total invoice cap.
+
+For this demo's authorized public phase, the reviewed new subnet is
+`aigateway-backend-subnet`, `10.100.4.0/27`, in the existing `vnet-foundry-demo`.
+It does not overlap any inventoried subnet. `backend-subnet.bicep` adds that child
+resource without replacing the VNet or existing subnet collection. Public ingress
+does not require the pending inbound Private Endpoint feature:
+
+The subnet command below is initial provisioning only. Azure automatically
+attached an empty-rule NSG during deployment. Before any subnet redeployment,
+preserve that NSG and other live properties in the reviewed inputs/template;
+stop if what-if would remove or replace them. Do not rerun an empty-subnet
+definition against an integrated subnet without reviewing the diff.
+
+```powershell
+az deployment group what-if -g $RG --template-file .\infra\ai-gateway\backend-subnet.bicep --parameters addressPrefix=10.100.4.0/27
+az deployment group create -g $RG -n insurance-gateway-backend-subnet --template-file .\infra\ai-gateway\backend-subnet.bicep --parameters addressPrefix=10.100.4.0/27
+az deployment group what-if -g $RG --parameters .\infra\ai-gateway\public-demo.bicepparam
+az deployment group create -g $RG -n insurance-ai-gateway-public --parameters .\infra\ai-gateway\public-demo.bicepparam
+# Grant only the intended caller access to the model alias; no application key.
+az deployment group create -g $RG -n insurance-gateway-runtime-access --template-file .\infra\ai-gateway\runtime-access.bicep --parameters principalId="<signed-in-user-object-id>"
+```
+
+In Azure PowerShell, compile the Bicep/parameters first and use
+`Get-AzResourceGroupDeploymentWhatIfResult` / `New-AzResourceGroupDeployment`
+with Incremental mode. `modelDeploymentName` is intentionally distinct from the
+deployment operation's `DeploymentName` parameter alias.
+Review only new demo gateway, dedicated subnet and account/alias-scoped role changes.
+
+For private ingress later, first obtain approval and create the gateway PE:
 
 ```powershell
 az deployment group what-if -g $RG --template-file .\infra\ai-gateway\gateway.bicep --parameters backendSubnetId=$BackendSubnetId dailyBudgetUsd=$DailyBudgetUsd
@@ -117,12 +176,31 @@ Only run these templates against their reviewed demo-owned resource names.
 Rerunning them replaces this alias's full route/policy arrays; preserve any
 subsequent deliberate changes rather than overwriting them.
 
-The gateway stays `publicNetworkAccess=Disabled`. Verify resource completion,
+For the final private topology, set `publicNetworkAccess=Disabled` **after**
+the private route works. Verify resource completion,
 PE **Approved** state, private DNS resolution and connectivity from the private
 client/project network. A successful ARM deployment alone proves none of these.
 The backend provider reads the account endpoint from ARM; no `.openai.azure.com`
 hostname is guessed. Its managed identity gets Foundry User on this account only.
 Native token and cost policies count validated `identity`, not `x-user-id`.
+
+During the public phase, validate an authenticated completion against
+`<gatewayUrl>/default/models/openai/v1/chat/completions` with model
+`insurance-chat`, and verify an unauthenticated request is rejected. No application
+API key is provisioned or retrieved. The platform's built-in `master` subscription
+exists separately. The public endpoint is internet-routable, not anonymous.
+Keep Foundry public access Disabled throughout.
+
+### Later private-ingress migration
+
+Once `AllowPrivateEndpoints` is Registered, discover the gateway's required
+private DNS zone and deploy the reviewed PE/DNS template above. Prove a model
+call from the jump host through normal private DNS first. Then change
+`public-demo.bicepparam` to `publicNetworkAccess = 'Disabled'` (or use an
+equivalent private parameter file), review and redeploy. Verify private model
+calls still work and the public endpoint rejects calls. Do not retain an
+Enabled deployment parameter that would accidentally reopen ingress later.
+Outbound integration, the existing Foundry private endpoint and model alias stay.
 
 ## 3. Add the Foundry connection, then stage the advisor cutover
 

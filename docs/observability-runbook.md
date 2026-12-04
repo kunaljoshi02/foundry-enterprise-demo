@@ -18,7 +18,10 @@ model, policy and exporter evidence separately before presenting it as live.
 links and populated four previously empty endpoint DNS groups. Normal private
 Foundry metadata/Search schema reads now return 200; this is not new inference
 or trace evidence. Public Foundry test windows were closed and public reads
-remain denied. The dedicated gateway is still waiting for PE feature approval.
+remain denied. The dedicated gateway now has user-authorized public ingress
+and private backend routing, with Entra Chat/Responses inference verified.
+Private ingress is deferred pending approval. New gateway exporters/traces and
+advisor cutover remain unverified; historical APIM telemetry is not gateway proof.
 
 ---
 

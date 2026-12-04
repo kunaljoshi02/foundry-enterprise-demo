@@ -1,16 +1,18 @@
 # Refresh deployment, evidence and rollback
 
-**Application/gateway refresh not yet deployed.** This guide applies the refresh to the existing demo; it
+**Gateway deployed with public ingress; application refresh and advisor cutover pending.**
+This guide applies the refresh to the existing demo; it
 does not recreate the landing zone. Run private dependency operations from the
 existing jump host. The user subsequently authorized a **temporary Foundry-account
 public window**, with original-state restoration; this does not authorize exposing
-Search, Storage, Cosmos DB or the gateway. See [the dedicated gateway guide](ai-gateway.md)
+Search, Storage or Cosmos DB. A later explicit authorization permits public
+gateway ingress with private backend routing. See [the dedicated gateway guide](ai-gateway.md)
 for that explicit exception and the new requested standalone AI Gateway target.
 Authentication and live validation were unavailable during initial implementation.
 Sign-in now works. A separate demo-owned DNS repair is deployed and verified:
 normal private Foundry metadata and Search schema reads return 200 from the jump
-host. The new gateway remains blocked on Private Endpoint enrollment
-**Pending Microsoft approval**; see the linked guide for the actual live state.
+host. The gateway now serves Entra-authenticated Chat/Responses calls; only its
+later private-ingress migration needs the pending Microsoft PE approval.
 
 ## 1. Establish access and capture the baseline
 
@@ -43,9 +45,10 @@ and correlated trace IDs. Keep this release available for rollback.
 
 Follow [the AI Gateway deployment module](ai-gateway.md) before calling the
 refreshed advisor path the default. The new gateway belongs in `rg-foundry-demo`,
-Sweden Central; shared APIM remains untouched. Confirm preview private-network
-access and the Foundry integration rollout, then deploy only the additive
-gateway/PE/connection templates and run `deploy-gateway-advisor`.
+Sweden Central; shared APIM remains untouched. Public ingress/private backend
+are deployed. Confirm the Foundry integration rollout before applying the
+connection template and running `deploy-gateway-advisor`. Gateway PE approval
+is needed only for later private ingress; it no longer blocks public deployment.
 The historical `deploy_prompt_agents.py` still uses the original APIM definition:
 do not use it to perform the dedicated-gateway cutover. Retain the old definition,
 connection and captured serving version for rollback.

@@ -13,11 +13,15 @@ and reversible, explicitly authorized temporary public Foundry access.
 > [deployment and rollback guide](docs/refresh-deployment.md).
 > See the [verification inventory](docs/refresh-verification.md) for completed
 > local work and the exact remaining blockers.
-> **Application/gateway refresh is not yet deployed.** A separate private-DNS
+> **Gateway deployed with public ingress on 2026-12-04; application refresh pending.**
+> `aigw-insurance3zbz` serves alias `insurance-chat` with Entra-authenticated
+> Chat Completions and Responses, routing privately to existing `gpt-4.1`.
+> Anonymous/invalid-token requests return 401. The advisor still uses shared APIM.
+> A separate private-DNS
 > repair is now deployed in `rg-foundry-demo`: Foundry and Search private metadata
 > reads work from the jump host, and public access is disabled.
-> Azure sign-in works; the new gateway's Private Endpoint feature enrollment is
-> **Pending Microsoft approval**. Shared APIM is unchanged.
+> Azure sign-in works; later gateway private ingress still requires the pending
+> Microsoft Private Endpoint approval. Shared APIM is unchanged.
 > Existing as-built evidence below predates this refresh.
 
 > 📘 **Start here:** [`docs/foundry-enterprise-demo-plan.md`](docs/foundry-enterprise-demo-plan.md) — the full deployment plan, architecture, golden paths, demo runbook and as-built appendices.
@@ -38,7 +42,7 @@ and reversible, explicitly authorized temporary public Foundry access.
 | --- | --- |
 | Agent Service + **VNet injection** | Foundry account with `publicNetworkAccess = Disabled`, delegated agent subnet, private endpoints for every dependency |
 | **APIM fronting** | Existing APIM instance serves Foundry as a BYOM model connection (`ai-gateway/gpt-4.1`) with JWT validation and token limits |
-| **Dedicated Azure AI Gateway (refresh target)** | Additive private gateway, existing-model alias, project/backend managed identities, native per-identity token/cost policies, gated Foundry connection and advisor cutover. Repository-ready; not deployed |
+| **Dedicated Azure AI Gateway** | Public ingress and private backend deployed; Entra-authenticated Chat/Responses verified. Alias has 20K tokens/minute and $5/day estimated model-usage policies per identity. Foundry connection/advisor cutover and private ingress pending |
 | **Multi-agent / A2A** | Historical hosted Responses delegation; refreshed code sends blocking A2A 1.0 JSON-RPC and retains the narrowly scoped unsupported-target fallback |
 | **Tools & toolboxes** | Shared `insurance-tools` toolbox: semantic AI Search, Web Search, Code Interpreter, and five versioned Skills; typed A2A function in the hosted orchestrator |
 | **Memory** | Public project `ai-aigw-chat-kj-project`: `underwriter-memory-demo-store` attached to `underwriter-memory-demo`, scoped to the portal-resolved Entra identity (`OID_TID`) |

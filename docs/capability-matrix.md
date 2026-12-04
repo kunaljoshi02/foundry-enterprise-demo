@@ -4,7 +4,10 @@ Checked against official sources on **2026-12-03**. Availability describes the
 platform contract, not verified support in this tenant, region, model or private
 topology. Repository implementation is not deployment evidence.
 
-**Deployment status:** application/gateway refresh is not deployed. Azure
+**Deployment status, 2026-12-04:** the gateway is deployed with explicitly authorized
+public ingress and private backend routing. Entra Chat/Responses calls returned
+200; anonymous and invalid-token calls returned 401. Application refresh,
+Foundry gateway connection and advisor cutover are not deployed. Azure
 sign-in now works. Two bounded public-access probes were restored after firewall
 denials; Foundry and its dependencies remain private. A separate demo-owned DNS
 repair is deployed: private Foundry metadata and Search schema reads return 200
@@ -14,8 +17,8 @@ Original agent/inference evidence remains historical.
 | Capability | Platform status / source | Repository implementation | Live gate / alternative |
 | --- | --- | --- | --- |
 | Private hosted core and APIM/BYOM | Existing build | Preserved; no foundation, DNS or APIM policy replacement | Reinvoke original advisor and both hosted agents from private host. APIM governs routed inference only |
-| Standalone Azure AI Gateway | [GA service announcement][gateway] | New `aigateways@2026-11-01` template, managed-identity backend, existing-model alias and native identity token/cost policies; **not deployed** | Requested replacement for the advisor's shared-APIM route. Review regional pricing. Only routed traffic is governed |
-| Gateway private network / Foundry connected models | [Private networking preview][gateway-network]; [Foundry integration rolling out][gateway-foundry] | Separate PE/DNS and explicitly gated project-connection templates; model probe, prior-version rollback snapshot and advisor-version creation | Subscription PE approval, empty delegated outbound subnet, private DNS/route proof, Foundry feature availability and actual serving-version evidence. Template deployment cannot bypass rollout |
+| Standalone Azure AI Gateway | [GA service announcement][gateway] | **Deployed:** public ingress, private managed-identity backend, `insurance-chat` alias and identity token/cost policies; authenticated Chat/Responses 200, anonymous/invalid-token 401 | Advisor connection/cutover pending; policy configuration read back but limit denial not exercised. Only routed traffic is governed |
+| Gateway private network / Foundry connected models | [Private networking preview][gateway-network]; [Foundry integration rolling out][gateway-foundry] | Outbound VNet integration deployed and inference works with Foundry public access Disabled. Separate inbound PE/DNS and gated project-connection templates retained | Later private ingress needs PE approval. Foundry connection/advisor migration separately needs feature availability and actual serving-version evidence; deployment cannot bypass rollout |
 | Temporary public Foundry deployment access | Explicitly authorized account-only exception | Journal before mutation; keyless-only account; optional single-IP allowance; bounded command and restoration/recovery | Two live windows restored to Disabled/Deny/no IP rules; public metadata still denied. Normal private metadata now works after DNS repair; no inference/agent-version rollout claim |
 | Existing private endpoint DNS | Standard Azure Private DNS | Six demo-owned zones/links and four previously empty group repairs; ARM-deployed | Verified private DNS and Foundry/Search metadata 200; no overrides, shared APIM/DNS or public backing-service access changes. Not full insurance-workflow proof |
 | Incoming A2A 1.0 | GA; [current endpoint contract][a2a] supersedes the announcement's hosted-endpoint caveat | Blocking single-turn `SendMessage`, explicit version header, terminal-state checks, precise historical fallback; additive endpoint CLI | Agent card, successful native response, caller RBAC and negative caller test. Hosted 0.3, `GetTask`, task/context continuation and immediate return are unsupported |

@@ -1,6 +1,6 @@
 # Refresh evidence inventory
 
-Recorded **2026-12-03**. This is a repository implementation handoff, **not an
+Updated **2026-12-04**. This is an evidence inventory, **not an
 Azure deployment certificate**. Historical evidence remains in the original
 runbooks; it does not validate this changed source.
 
@@ -12,8 +12,26 @@ jump host; no DNS/TLS overrides were used. Foundry, Search, Blob and Cosmos
 resolve to their `10.100.1.x` private IPs. All four services retain public access
 Disabled; Foundry is Deny with zero IP rules, and a public agent read returns 403.
 
-The dedicated gateway itself is not created: its documented Private Endpoint
-feature enrollment is now **Pending** Microsoft approval. No application
+**Dedicated gateway deployed:** `insurance-ai-gateway-public` succeeded in
+`rg-foundry-demo`, with public ingress explicitly authorized on 2026-12-04.
+Dedicated outbound subnet `10.100.4.0/27`, managed-identity Foundry provider,
+existing-model registration and `insurance-chat` alias are deployed. Entra
+Chat Completions and Responses returned 200 and expected synthetic answers;
+anonymous and invalid-token calls returned 401. All four backend services still
+have public access Disabled, and Foundry remains keyless with Deny/no IP rules.
+The caller role is scoped to the alias; the gateway backend role is scoped to
+the Foundry account. No application API key was created or retrieved; the
+platform's built-in active `master` subscription exists. Token/cost policy
+configuration matches 20K tokens/minute and $5/day per identity; limit exhaustion
+and associated denial have not been tested.
+
+Initial inference returned 503 `App replicas are not ready` despite ARM
+Succeeded. An identical networking PATCH was accepted and later calls worked;
+the evidence does not distinguish reconciliation from delayed startup.
+The reviewed subnet deployment preserved prior subnet settings, VNet DNS and
+peering (excluding changing ARM etags). Its empty-rule NSG was added automatically.
+Gateway private ingress is deferred; feature enrollment is **Pending** Microsoft
+approval. No Foundry gateway connection, application
 refresh, agent-version cutover, IQ provisioning or model deployment occurred.
 Shared APIM and ACR DNS were not changed.
 
@@ -27,7 +45,7 @@ Shared APIM and ACR DNS were not changed.
 | Initial Azure preflight | Originally failed with no usable Azure credential | Superseded for access by the live results above. SDK subprocess timeout needed increasing for cold PowerShell startup after sign-in |
 | Dependency lock generation | `uv lock` failed on TLS handshake retrieving PyPI metadata with both system and bundled trust configurations | TLS validation was not disabled. Generate/verify `uv.lock` on the deployment host before the existing remote-build workflow |
 | Documentation/assets | Local links and holdout JSONL checked; semantic Search/A2A/version claims reconciled | Preview access and tenant feature support still require live checks |
-| Dedicated AI Gateway | Three new Bicep templates compiled; provider/model/alias/identity contracts checked against official Azure gateway labs and ARM reference | Compiler emits BCP081 because gateway resource types lack local type definitions: compilation is **not schema validation or deployment proof**. ARM what-if/validation and private-network/Foundry rollout gates remain pending |
+| Dedicated AI Gateway | Reviewed create-only ARM what-if and successful deployment; alias policies read back; Entra Chat/Responses 200, anonymous/invalid-token 401 with Foundry private | BCP081 missing local schemas remain disclosed; real deployment/runtime now verified. No policy-exhaustion, inbound PE, project connection, advisor cutover or new exporter proof |
 | Reversible public access and gateway cutover | 23 focused mocked tests plus the existing 14 refresh-tool tests passed; authenticated ARM status read works | Two real windows restored original network state; temporary IPv4 rules removed. Public agent reads still firewall-denied, so no gateway/agent cutover was attempted |
 | Private DNS repair | Official Bicep compilation, reviewed DNS-only ARM what-if, successful deployment, private DNS plus Foundry/Search 200, public 403 | Metadata/schema proof only. No insurance inference, full dependency permission, native A2A or optimization evidence |
 
@@ -43,9 +61,11 @@ does not imply its Python package is non-beta.
   Keep using the private jump host: public denial and private metadata success
   have been verified. Any future temporary public exception must use the journaled
   [access/cutover procedure](ai-gateway.md) with restoration and read-back.
-- Obtain Microsoft approval of the Pending PE enrollment, then review a free dedicated outbound subnet and Foundry gateway
-  rollout; ARM-validate/deploy the dedicated gateway in `rg-foundry-demo`, then
-  capture real identity/policy/routing evidence. No shared APIM migration has occurred.
+- Complete Foundry integration/connection and staged advisor migration after
+  rollout confirmation. Gateway public ingress and private backend are deployed;
+  policy denial, exporter and serving-route evidence remain. Obtain Microsoft
+  approval of Pending PE enrollment only for the later private-ingress migration.
+  No shared APIM migration has occurred.
 - Use the approved private host and inventory actual cloud
   state before applying [the deployment guide](refresh-deployment.md).
 - Build/deploy the changed agents, provision/probe IQ, verify native A2A
