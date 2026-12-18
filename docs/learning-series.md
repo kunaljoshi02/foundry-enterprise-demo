@@ -6,6 +6,12 @@ measured human review. Keep the existing working core; do not make previews
 hidden prerequisites. Read the [status matrix](capability-matrix.md) first:
 repository-ready, configured and live-verified are different states.
 
+**Current refresh scope:** recovery/consequential-action implementation and
+all optional advanced labs are explicitly excluded at the user's request.
+Their contracts below are future exercises, not blockers to this scoped update.
+The deployed advisor is version 11, triage 11 and specialist 10. Hosted native
+A2A is a **preview passthrough adapter**, not automatic Responses translation.
+
 ## Architecture paths
 
 | Path | Boundary | Use |
@@ -31,10 +37,12 @@ ingress separately from tool egress and telemetry.
 Input: "Under HO-3, a washing-machine hose suddenly escapes water. Which
 clauses, excess and trace-and-access limit apply?"
 
-Evidence: APIM-backed advisor response, sections 2.3/2.4, USD 500 and USD 5,000,
+Evidence: current gateway-backed advisor 11 response, sections 2.3/2.4, USD 500 and USD 5,000,
 correlated gateway trace, deployed version. Repeat outside the private
 boundary with an approved test identity: access must remain denied.
 Stop on access/version uncertainty; do not redeploy the foundation.
+The historical APIM advisor returned 500 in the latest baseline probe; do not
+present its saved configuration as a healthy runtime fallback.
 
 ### C0G. Govern inference with the dedicated AI Gateway
 
@@ -56,7 +64,8 @@ the shared APIM just to demonstrate the new gateway.
 
 ## C1. Operate hosted agents within enterprise boundaries
 
-Objective: distinguish egress policy, idle resume and crash recovery.
+Objective: demonstrate egress policy. Idle resume and crash recovery are
+excluded future exercises for this refresh.
 Apply only a reviewed new policy from `hosted-egress.bicep`; start in Audit,
 then verify controlled deny and required dependencies in Enforced mode.
 Capture policy existence, full attachment ID and a fresh session/version.
@@ -92,7 +101,11 @@ in a separate deployment to roll back; never silently relabel a fallback as IQ.
 
 Objective: inspect actual shared-tool use and native delegation.
 Keep the five versioned skills and OBO toolbox isolation.
-Enable/read A2A card using the additive CLI; triage calls blocking 1.0
+Enable/read A2A card using the additive CLI; the specialist also needs the
+native preview A2A ASGI host alongside its Responses host, with both lifecycles
+running. Merely enabling the Foundry endpoint does not implement `/a2a`.
+Triage forwards the original request-scoped `x-agent-foundry-call-id` when
+calling Foundry, never a fabricated user-identity header. Triage calls blocking 1.0
 `SendMessage`. Card discovery requires Entra authentication too.
 
 Input: "Synthetic property FNOL: burst pipe, USD 8,000 building damage,
@@ -123,7 +136,8 @@ synthetic draft endpoint, enforce approval on the trusted host/service:
 authenticated approver, authority bound to operation/payload/expiry,
 external idempotency, auditable denial before mutation. A model-provided
 `approved=true`, a system prompt or an insurance skill is not authorization.
-Keep this acceptance gate blocked until implemented and exercised.
+Keep this acceptance gate blocked until implemented and exercised in a
+separately authorized consequential-actions update.
 
 ## C5. Evaluate conversations, not screenshots
 

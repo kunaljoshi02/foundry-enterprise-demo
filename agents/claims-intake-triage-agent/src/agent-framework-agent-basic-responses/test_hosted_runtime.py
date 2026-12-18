@@ -3,7 +3,9 @@ import importlib
 import json
 import os
 import unittest
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
+from agent_protocols import FoundryCallContext, foundry_call_headers
 
 
 class HostedRuntimeTests(unittest.TestCase):
@@ -41,7 +43,7 @@ class HostedRuntimeTests(unittest.TestCase):
                     "POLICY_RETRIEVAL_MODE": "search",
                 }),
                 patch.object(self.runtime, "FoundryChatClient") as client,
-                patch.object(self.runtime, "FoundryToolbox"),
+                patch.object(self.runtime, "FoundryToolbox") as toolbox,
                 patch.object(self.runtime, "Agent") as agent,
                 patch.object(self.runtime, "ResponsesHostServer", return_value=server),
             ):
@@ -50,6 +52,11 @@ class HostedRuntimeTests(unittest.TestCase):
                 self.assertIn(candidate["instructions"], agent.call_args.kwargs["instructions"])
                 self.assertEqual(agent.call_args.kwargs["default_options"]["temperature"], 0.2)
                 self.assertEqual(self.runtime.adjudicate_claim.__doc__, "Candidate specialist description.")
+                self.assertEqual(toolbox.call_args.kwargs["url"], self.runtime.TOOLBOX_ENDPOINT)
+                approval = toolbox.call_args.kwargs["approval_mode"]
+                for tool_name in ("aifoundrydemo3zbzsearch", "external-risk-search", "insurance-calculator"):
+                    self.assertEqual(approval(SimpleNamespace(name=tool_name)), "never_require")
+                self.assertEqual(approval(SimpleNamespace(name="claim-payment")), "always_require")
                 server.run_async.assert_awaited_once()
         finally:
             self.runtime.adjudicate_claim.__doc__ = original_doc
@@ -60,6 +67,24 @@ class HostedRuntimeTests(unittest.TestCase):
         with patch.object(self.runtime, "load_config", return_value=None):
             with self.assertRaises(RuntimeError):
                 asyncio.run(self.runtime.main())
+
+    def test_foundry_call_context_is_forwarded_unchanged_and_not_leaked(self):
+        async def exercise():
+            observed = []
+
+            async def app(_scope, _receive, _send):
+                observed.append(foundry_call_headers())
+
+            middleware = FoundryCallContext(app)
+            for headers in (
+                [(b"x-agent-foundry-call-id", b"platform-call"), (b"x-agent-user-id", b"not-forwarded")],
+                [],
+            ):
+                await middleware({"type": "http", "headers": headers}, AsyncMock(), AsyncMock())
+                self.assertEqual(foundry_call_headers(), {})
+            self.assertEqual(observed, [{"x-agent-foundry-call-id": "platform-call"}, {}])
+
+        asyncio.run(exercise())
 
     def test_skill_rpc_error_and_empty_content_are_not_success_strings(self):
         for result in ({"error": {"code": -32000}}, {"result": {"contents": []}}):

@@ -1,7 +1,39 @@
 from collections.abc import Mapping, Sequence
+from contextvars import ContextVar
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+
+_foundry_call_id: ContextVar[str | None] = ContextVar("foundry_call_id", default=None)
+
+
+class FoundryCallContext:
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        values = [
+            value.decode("ascii")
+            for name, value in scope.get("headers", [])
+            if name.lower() == b"x-agent-foundry-call-id"
+        ]
+        if len(values) > 1:
+            raise ValueError("Duplicate Foundry call identity headers are not supported.")
+        token = _foundry_call_id.set(values[0] if values else None)
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            _foundry_call_id.reset(token)
+
+
+def foundry_call_headers() -> dict[str, str]:
+    call_id = _foundry_call_id.get()
+    return {"x-agent-foundry-call-id": call_id} if call_id else {}
 
 
 def build_a2a_request(text: str) -> dict[str, Any]:

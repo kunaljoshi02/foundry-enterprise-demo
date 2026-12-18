@@ -801,7 +801,7 @@ The live hosted-to-hosted test returned:
 
 **Connecting:** Azure Bastion → `vm-jump-foundry`, local admin `azureadmin` (password in the session artifacts). The VM has no public IP; the Foundry portal and project endpoint are reachable **only** from here.
 
-**`azd` authentication:** `azd auth login --managed-identity` reports success but the `azure.ai.agents` extension then fails with `not logged in`. **Use a service principal**: `azd auth login --client-id … --client-secret … --tenant-id …`.
+**`azd` authentication, refreshed 2026-12-18:** `azd auth login --managed-identity --no-prompt` works on this VM with azd 1.34.1 and agents extension 1.0.0-beta.16. Doctor reported 10 passed, zero failed, three skipped; hosted source deployments succeeded with the VM identity. The earlier extension's `not logged in` behavior is historical, not a reason to create a service principal or copy user credentials.
 
 **`azd` environment must be fully populated**, or `azd deploy` fails with `infrastructure has not been provisioned` even after a successful `azd provision`. Required variables:
 

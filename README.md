@@ -13,10 +13,12 @@ and reversible, explicitly authorized temporary public Foundry access.
 > [deployment and rollback guide](docs/refresh-deployment.md).
 > See the [verification inventory](docs/refresh-verification.md) for completed
 > local work and the exact remaining blockers.
-> **Gateway deployed with public ingress on 2026-12-04; application refresh pending.**
+> **Core application refresh deployed, 2026-12-18.**
 > `aigw-insurance3zbz` serves alias `insurance-chat` with Entra-authenticated
 > Chat Completions and Responses, routing privately to existing `gpt-4.1`.
-> Anonymous/invalid-token requests return 401. The advisor still uses shared APIM.
+> Anonymous/invalid-token requests return 401. Advisor **11** now uses the
+> dedicated gateway connection. Triage **11** retrieves from genuine IQ and
+> delegates over native A2A to specialist **10**; the hosted A2A adapter is preview.
 > A separate private-DNS
 > repair is now deployed in `rg-foundry-demo`: Foundry and Search private metadata
 > reads work from the jump host, and public access is disabled.
@@ -32,7 +34,7 @@ and reversible, explicitly authorized temporary public Foundry access.
 >
 > 🧠 **Managed Memory evidence:** [`docs/memory-demo-verification.md`](docs/memory-demo-verification.md) and [`scripts/provision_memory_demo.py`](scripts/provision_memory_demo.py).
 >
-> 📊 **Evaluation assets:** the triage agent includes a generated 15-case smoke dataset, `eval.yaml`, and resumable evaluator-generation metadata. The evaluator job exceeded the 30-minute workflow threshold; no evaluation run was started.
+> 📊 **Current quality evidence:** smoke output checks 15/15, independent holdout 5/7, completed cloud generated-judge evaluation 15/15. Citation and settlement-quality gates remain open; optimizer needs an approved supported reasoning model. See the [evidence inventory](docs/refresh-verification.md).
 
 ---
 
@@ -41,18 +43,18 @@ and reversible, explicitly authorized temporary public Foundry access.
 | Pillar | How |
 | --- | --- |
 | Agent Service + **VNet injection** | Foundry account with `publicNetworkAccess = Disabled`, delegated agent subnet, private endpoints for every dependency |
-| **APIM fronting** | Existing APIM instance serves Foundry as a BYOM model connection (`ai-gateway/gpt-4.1`) with JWT validation and token limits |
-| **Dedicated Azure AI Gateway** | Public ingress and private backend deployed; Entra-authenticated Chat/Responses verified. Alias has 20K tokens/minute and $5/day estimated model-usage policies per identity. Foundry connection/advisor cutover and private ingress pending |
-| **Multi-agent / A2A** | Historical hosted Responses delegation; refreshed code sends blocking A2A 1.0 JSON-RPC and retains the narrowly scoped unsupported-target fallback |
+| **Historical APIM fronting** | Original BYOM connection (`ai-gateway/gpt-4.1`) retained unchanged; serving advisor now uses the dedicated gateway, not shared APIM |
+| **Dedicated Azure AI Gateway** | Public ingress/private backend and Foundry connection deployed; advisor 11 gives cited Search answers through `insurance-chat`. Per-identity token/cost policies configured; private ingress deferred |
+| **Multi-agent / A2A** | Native A2A 1.0 preview passthrough and Responses hosts deployed together; triage-to-specialist native call and correlated successful tool spans verified |
 | **Tools & toolboxes** | Shared `insurance-tools` toolbox: semantic AI Search, Web Search, Code Interpreter, and five versioned Skills; typed A2A function in the hosted orchestrator |
 | **Memory** | Public project `ai-aigw-chat-kj-project`: `underwriter-memory-demo-store` attached to `underwriter-memory-demo`, scoped to the portal-resolved Entra identity (`OID_TID`) |
 | **Identity / permissions** | System-assigned managed identities, per-agent instance identities, `Foundry User` for toolbox access, `Search Index Data Reader`, and `Foundry Agent Consumer` for A2A |
 | **OBO** | Isolated `underwriting-obo-tools` toolbox and `underwriter-obo-profile` `UserEntraToken` connection; requires an interactive signed-in user and intentionally fails for application identities |
 | **Observability** | App Insights + Log Analytics traces and metrics; public ingestion enabled for the demo, with AMPLS documented as the production path |
 | **Developer experience** | `azd ai agent` scaffold → provision → deploy, from a Bastion-only jump host |
-| **Trust & safety** | Grounding rules and skills guide behavior, not enforced business authorization. An Audit-default hosted egress policy template is provided but not attached or verified |
-| **Foundry IQ** | Optional real knowledge-source/knowledge-base retrieval over the existing index; model-free extractive mode, not query planning or graphs |
-| **Continuous improvement** | Executable output-contract evaluation, multi-turn holdout, optimizer config loader and reviewed comparison; live runs, trace gates and promotion remain pending |
+| **Trust & safety** | Scoped Enforced egress policy attached to both refreshed hosted agents; isolated Audit/Enforced canary proves allow/deny. Grounding instructions are not enforced business authorization; quality gates remain |
+| **Foundry IQ** | Real source/base deployed over the unchanged index; triage uses minimal model-free extractive retrieval, with references and successful retrieval spans |
+| **Continuous improvement** | Runtime optimizer configuration, version-attested output-contract evaluation and independent holdout; existing `gpt-4.1` rejected by optimizer reasoning-quality policy. No optimized winner or automatic promotion claimed |
 
 ---
 
@@ -98,15 +100,22 @@ scripts/
 | --- | --- | --- | --- |
 | `claims-intake-triage-agent` | Hosted | `gpt-4.1` | Orchestrator — classifies FNOL, extracts entities, flags fraud, routes, and delegates to the hosted adjudicator |
 | `coverage-settlement-adjudicator` | Hosted | `gpt-4.1` | Specialist — applies policy wording, computes settlement and excess |
-| `policy-coverage-advisor` | Prompt | `ai-gateway/gpt-4.1` (**via APIM**) | Grounded coverage Q&A with clause citation; proves the gateway path |
+| `policy-coverage-advisor` | Prompt | `aigw-insurance3zbz-model-gateway/insurance-chat` | Version 11: cited coverage Q&A through the dedicated Azure AI Gateway |
 | `underwriting-risk-summarizer` | Prompt | `gpt-4.1` (direct) | Private-project OBO + Web Search + Code Interpreter |
 | `underwriter-memory-demo` | Prompt | `gpt-4.1-mini` (public project) | Native managed Memory preference capture and cross-conversation recall |
 
-**Proven flow:** FNOL → triage agent → `adjudicate_claim` function tool → A2A capability probe → hosted-agent Responses fallback → adjudicator → decision surfaced in the triage response.
+**Current runtime-proven flow:** FNOL → triage 11 → genuine IQ evidence →
+`adjudicate_claim` → native A2A 1.0 → specialist 10 → recommendation in triage.
+Quality and permission-isolation gates remain separate from this execution proof.
 
 **Historically verified:** the triage agent loaded skills, queried the semantic Search index and delegated through the hosted Responses fallback. The public Memory agent recalled scoped preferences across conversations. OBO requires a signed-in user.
 
-**Current platform contract:** hosted A2A now supports blocking, single-turn **1.0** `SendMessage` calls. An unversioned request still selects 0.3 and can return the historical unsupported-target error. The refreshed code sets `A2A-Version: 1.0`, validates task completion, and never treats HTTP 200 alone as success. This new path requires fresh tenant validation; see [current documentation](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/enable-agent-to-agent-endpoint).
+**Current platform contract:** hosted A2A uses the **native passthrough preview**:
+the container must implement A2A, not just enable its Foundry endpoint. Both
+protocol hosts and lifecycles run in the specialist. Triage sends explicit
+1.0 `SendMessage`, checks terminal success, and forwards only the original
+request-scoped Foundry call ID, never a user-identity header. Native delegation
+is verified in this tenant; see [current documentation](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/enable-agent-to-agent-endpoint).
 
 ---
 
@@ -125,7 +134,7 @@ These cost real debugging time. Each is documented in full in the plan appendice
 1. Read [`docs/foundry-enterprise-demo-plan.md`](docs/foundry-enterprise-demo-plan.md) §5 (deployment phases) and §1A (as-built inventory).
 2. Deploy the network-secured base using **template 19** from [microsoft-foundry/foundry-samples](https://github.com/microsoft-foundry/foundry-samples/tree/main/infrastructure/infrastructure-setup-bicep/) with `infra/bicep/demo.bicepparam`.
 3. Apply the APIM policies in `infra/apim/`.
-4. Deploy the hosted agents with `azd provision` + `azd deploy` from a host inside the VNet — see Appendix D for the required `azd` environment variables and the service-principal auth workaround.
+4. For this existing environment use staged `azd deploy` from the VNet jump host, not foundation reprovisioning. Appendix D lists environment variables and the now-verified managed-identity login.
 
 ### Notes on the agent projects
 

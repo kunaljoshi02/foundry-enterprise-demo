@@ -1,6 +1,9 @@
 # Refresh deployment, evidence and rollback
 
-**Gateway deployed with public ingress; application refresh and advisor cutover pending.**
+**Core application deployed, 2026-12-18:** advisor 11 uses the dedicated gateway;
+triage 11 uses real IQ and native A2A delegation to specialist 10. See
+[current evidence and remaining gates](refresh-verification.md) before presenting.
+Recovery/consequential actions and optional advanced labs are excluded.
 This guide applies the refresh to the existing demo; it
 does not recreate the landing zone. Run private dependency operations from the
 existing jump host. The user subsequently authorized a **temporary Foundry-account
@@ -18,7 +21,9 @@ later private-ingress migration needs the pending Microsoft PE approval.
 
 Use Python 3.13 and the existing Azure Developer CLI environment on the private
 host. Authenticate using an approved Azure identity (Azure CLI or cached Azure
-PowerShell credentials for `DefaultAzureCredential`). `azd` has its own sign-in.
+PowerShell credentials for `DefaultAzureCredential`). On the jump host,
+`azd auth login --managed-identity --no-prompt` now works; no new service
+principal or copied user token is required. `azd` has its own sign-in.
 Do not export a bearer token into a report or commit a service principal.
 
 From the repository root in PowerShell:
@@ -46,8 +51,9 @@ and correlated trace IDs. Keep this release available for rollback.
 Follow [the AI Gateway deployment module](ai-gateway.md) before calling the
 refreshed advisor path the default. The new gateway belongs in `rg-foundry-demo`,
 Sweden Central; shared APIM remains untouched. Public ingress/private backend
-are deployed. Confirm the Foundry integration rollout before applying the
-connection template and running `deploy-gateway-advisor`. Gateway PE approval
+are deployed. The project connection and advisor 11 cutover are now verified
+in this tenant; other tenants must confirm integration rollout before applying
+the connection template and running `deploy-gateway-advisor`. Gateway PE approval
 is needed only for later private ingress; it no longer blocks public deployment.
 The historical `deploy_prompt_agents.py` still uses the original APIM definition:
 do not use it to perform the dedicated-gateway cutover. Retain the old definition,
@@ -109,6 +115,26 @@ or an environment variable that overrides a candidate.
 Both manifests disable sensitive capture. Only enable it deliberately for
 approved synthetic diagnostics with restricted retention. This does not
 remove the documented public telemetry-ingestion exception.
+
+The verified package set is `agent-framework-foundry==2.1.0`,
+`agent-framework-foundry-hosting-responses==1.0.0rc1` and optimizer
+`1.0.0b1`. The specialist additionally uses native A2A preview
+`agent-framework-foundry-hosting-a2a==1.0.0a261215`. Hosting imports now come
+from `agent_framework.foundry`. Both toolbox clients supply their URL explicitly
+and auto-approve only the three existing read-only tools; unknown tools still
+require approval.
+
+In agents extension beta.16 the policy ID did not expand from an environment
+placeholder. Use a literal full ARM ID and explicit fixed-version selectors.
+The checked-in selectors are serving triage 11/specialist 10: keep the current
+route pinned during a new source deployment, then select the new version only
+after invocation checks. Changing the old `HOSTED_AGENT_SERVING_VERSION`
+environment variable does not change these literal selectors.
+
+Both `uv.lock` files were generated and used by locked Python 3.13 environments
+on the jump host; they remain there, not in this checkout. Local PyPI TLS
+handshakes failed without weakening TLS. Preserve the deployment-host locks
+and record their hashes rather than claiming checked-in byte-reproducible builds.
 
 The new A2A request uses JSON-RPC `SendMessage`, `A2A-Version: 1.0`,
 `ROLE_USER`, and `returnImmediately: false`, without context/task continuation.
@@ -176,7 +202,8 @@ correction, operative endorsement uncertainty, payment-authority refusal and
 missing policy evidence. Multi-turn calls use the actual previous response
 ID. Failed history blocks the follow-up rather than starting an unrelated
 conversation. Reports explicitly label serving-version input as
-operator-supplied, not independently verified by the runner.
+the expected version; every completed response must independently attest that
+agent/version in its output metadata. Missing or different references fail the turn.
 
 Required release evidence still includes correlated retrieval/delegation/
 skill spans, grounded and correct arithmetic, denied unauthorized callers,
@@ -216,7 +243,8 @@ Likewise, foreground Responses and conversation history do not implement
 crash recovery. The resilience lab needs a verified server opt-in for
 stored background responses, externally durable checkpoints, process-loss
 injection and exactly-one synthetic side-effect evidence. This remains a
-release gate, not a completed feature.
+future exercise, not a gate for this user-scoped refresh: recovery and
+consequential actions were explicitly excluded, as were optional advanced labs.
 
 Keep all evidence under ignored `.artifacts\`, restrict access and retention,
 and share only reviewed redacted reports. Remove only the new source/base

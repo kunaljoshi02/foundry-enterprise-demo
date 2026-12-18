@@ -162,6 +162,20 @@ def completed_assistant_text(response):
     return text
 
 
+def response_serving_version(response, agent, expected_version):
+    references = [
+        item["agent_reference"]
+        for item in response.get("output", [])
+        if isinstance(item.get("agent_reference"), dict)
+    ]
+    if not references or any(
+        reference.get("name") != agent or reference.get("version") != expected_version
+        for reference in references
+    ):
+        raise CloudError("Response agent/version evidence is missing or differs from the expected serving version.")
+    return expected_version
+
+
 def deploy_gateway_advisor(client, args):
     if not all(re.fullmatch(r"[a-zA-Z0-9_-]+", value) for value in (args.connection, args.alias)):
         raise ValueError("Connection and alias must be simple Azure resource names.")
@@ -415,12 +429,14 @@ def evaluate(client, args):
                 response = client.request("POST", url, body=body)
                 elapsed = round(time.monotonic() - started, 3)
                 text = completed_assistant_text(response)
+                observed_version = response_serving_version(response, args.agent, args.serving_version)
                 previous = response["id"]
                 checks = output_checks(text, turn)
                 results.append({
                     "case": case["id"], "turn": number, "response_id": previous,
                     "status": "output_contract_pass" if all(checks.values()) else "failed",
                     "checks": checks, "latency_seconds": elapsed,
+                    "observed_serving_version": observed_version,
                     "usage": response.get("usage"), "output_sha256": digest(text),
                 })
             except CloudError as exc:
@@ -436,7 +452,8 @@ def evaluate(client, args):
     return {
         "status": "failed" if failed else "output_contract_pass",
         "agent": args.agent, "kind": args.kind, "serving_version": args.serving_version,
-        "serving_version_source": "operator_supplied_not_verified_by_this_runner",
+        "serving_version_source": "response_output_agent_reference",
+        "version_verified_turns": sum("observed_serving_version" in row for row in results),
         "dataset_sha256": hashlib.sha256(dataset_bytes).hexdigest(),
         "dataset_cases": len(cases),
         "dataset_turns": sum(len(case["turns"]) for case in cases),
@@ -444,9 +461,9 @@ def evaluate(client, args):
         "scope": "output_contract_only", "release_eligible": False,
         "remaining_gates": [
             "correlated tool, retrieval, skill and delegation traces",
-            "source authorization and human authority enforcement",
+            "source authorization and recommendation-only boundaries",
             "independent grounding and settlement judgments",
-            "actual serving-version verification and holdout comparison",
+            "complete version-attested holdout comparison",
         ],
     }
 
@@ -525,7 +542,7 @@ def main(argv=None):
     evaluation.add_argument("--dataset", type=Path, required=True)
     evaluation.add_argument("--agent", default="claims-intake-triage-agent")
     evaluation.add_argument("--kind", choices=("hosted", "prompt"), default="hosted")
-    evaluation.add_argument("--serving-version", required=True, help="Version independently observed before the run.")
+    evaluation.add_argument("--serving-version", required=True, help="Expected version; each response must attest this agent/version.")
     compare = commands.add_parser("compare")
     compare.add_argument("--baseline", type=Path, required=True)
     compare.add_argument("--candidate", type=Path, required=True)

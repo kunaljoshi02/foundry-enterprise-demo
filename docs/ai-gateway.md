@@ -24,9 +24,20 @@ The signed-in user has AI Gateway Models User on the alias only. No application
 runtime key was created or retrieved; the service did create its built-in active
 `master` subscription. These checks used Entra tokens, not that built-in key;
 this is not a claim that the service disables all key authentication.
-Token/cost policies were read back, not deliberately exhausted.
-Foundry project connection and advisor cutover remain pending; shared APIM is
+Serving token/cost policies were read back, not deliberately exhausted.
+A separate temporary one-token alias later returned 200 then explicit
+token-limit 429. It and its two alias-scoped roles were removed; `insurance-chat`
+was unchanged. Daily cost-limit denial remains untested.
+**Application update, 2026-12-18:** Foundry connection
+`aigw-insurance3zbz-model-gateway` is deployed using project managed identity.
+Its connected-model probe succeeded, and advisor **11** now serves through
+`insurance-chat`, returning sections 2.3/2.4, USD 500 excess and USD 5,000
+trace/access limit. The project identity has alias-scoped Models User; the old
+advisor version 10 and shared APIM are retained for rollback. Shared APIM is
 unchanged. Private ingress is deferred, not required for this public phase.
+The original APIM advisor returned HTTP 500 in the refreshed baseline probe:
+its saved version is a configuration rollback, not a proven healthy failover.
+Do not silently switch back to it during a demo.
 
 **Public-ingress decision, 2026-12-04:** the user explicitly authorized deploying
 the gateway publicly now, with private ingress later. This supersedes the

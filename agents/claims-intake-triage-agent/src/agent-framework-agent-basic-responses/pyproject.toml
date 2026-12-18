@@ -4,11 +4,12 @@ version = "0.1.0"
 description = "A Microsoft Foundry hosted agent built with Microsoft Agent Framework."
 requires-python = ">=3.13"
 dependencies = [
-    "azure-ai-agentserver-optimization",
+    "azure-ai-agentserver-optimization==1.0.0b1",
     "azure-monitor-opentelemetry",
     "opentelemetry-instrumentation-httpx",
-    "agent-framework-foundry",
-    "agent-framework-foundry-hosting>=1.0.0b260813",
+    "agent-framework-foundry==2.1.0",
+    "agent-framework-foundry-hosting-responses==1.0.0rc1",
+    "starlette",
     "httpx",
     "pydantic",
     "debugpy",

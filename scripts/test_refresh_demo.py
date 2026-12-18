@@ -31,7 +31,8 @@ class RefreshTests(unittest.TestCase):
     def completed(self, text):
         return {
             "id": "response-1", "status": "completed",
-            "output": [{"type": "message", "role": "assistant", "content": [
+            "output": [{"type": "message", "role": "assistant",
+                        "agent_reference": {"name": "triage", "version": "observed-v1"}, "content": [
                 {"type": "output_text", "text": text},
             ]}],
         }
@@ -65,6 +66,23 @@ class RefreshTests(unittest.TestCase):
         self.assertEqual(report["status"], "output_contract_pass")
         self.assertFalse(report["release_eligible"])
         self.assertEqual(report["scope"], "output_contract_only")
+        self.assertEqual(report["version_verified_turns"], 1)
+
+    def test_wrong_or_missing_response_version_fails_and_blocks_history(self):
+        for reference in (None, {"name": "triage", "version": "stale-v0"},
+                          {"name": "other-agent", "version": "observed-v1"}):
+            with self.subTest(reference=reference):
+                client = Mock()
+                response = self.completed("answer")
+                response["output"][0]["agent_reference"] = reference
+                client.request.return_value = response
+                report = evaluate(client, self.args(self.dataset([{
+                    "id": "one", "turns": [{"query": "initial"}, {"query": "correction"}],
+                }])))
+                self.assertEqual(report["status"], "failed")
+                self.assertEqual(report["version_verified_turns"], 0)
+                self.assertEqual(report["results"][1]["status"], "blocked_by_prior_turn")
+                self.assertEqual(client.request.call_count, 1)
 
     def test_multiturn_chains_actual_response_ids(self):
         client = Mock()

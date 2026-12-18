@@ -9,11 +9,14 @@ from typing import Annotated
 import httpx
 
 from agent_framework import Agent
-from agent_framework.foundry import FoundryChatClient
-from agent_framework_foundry_hosting import FoundryToolbox, ResponsesHostServer
+from agent_framework.foundry import FoundryChatClient, FoundryToolbox
 from azure.identity import DefaultAzureCredential
 from dotenv import load_dotenv
 from pydantic import Field
+from hypercorn.asyncio import serve
+from hypercorn.config import Config
+
+from protocol_host import create_protocol_app
 
 # --- Observability: export OpenTelemetry traces/metrics to Application Insights ---
 _APPINSIGHTS_CS = os.environ.get("APPLICATIONINSIGHTS_CONNECTION_STRING")
@@ -116,7 +119,10 @@ Rules:
   returned by the tool. If the first result set lacks the governing insuring clause,
   run a second targeted search using the line of business, peril, premises duty,
   and relevant policy condition before referring to a human.
-- Use the code interpreter for excess, sub-limit, depreciation, or net-settlement math.
+- Call insurance-calculator for excess, sub-limit, depreciation, and net-settlement math.
+  Sum the covered components after their limits, then subtract each applicable excess
+  exactly once. Reproduce the calculator's final result; never deduct an excess again
+  from an already-net amount. If the calculation cannot be verified, refer to a human.
 - Never invent policy wording. If the claim summary does not contain the governing clause,
   set DECISION to REFER TO HUMAN and state exactly what evidence is missing.
 - Flag any indicator of potential fraud, late notification, or material non-disclosure.
@@ -134,7 +140,15 @@ async def main():
             "AZURE_AI_MODEL_DEPLOYMENT_NAME or FOUNDRY_MODEL_NAME."
         )
 
-    toolbox = FoundryToolbox(_credential)
+    toolbox = FoundryToolbox(
+        _credential,
+        url=TOOLBOX_ENDPOINT,
+        approval_mode=lambda tool: (
+            "never_require"
+            if tool.name in {"aifoundrydemo3zbzsearch", "external-risk-search", "insurance-calculator"}
+            else "always_require"
+        ),
+    )
     client = FoundryChatClient(
         project_endpoint=os.environ["FOUNDRY_PROJECT_ENDPOINT"],
         model=model_name,
@@ -148,8 +162,9 @@ async def main():
         default_options={"store": False},
     )
 
-    server = ResponsesHostServer(agent)
-    await server.run_async()
+    server_config = Config()
+    server_config.bind = ["0.0.0.0:" + os.environ.get("PORT", "8088")]
+    await serve(create_protocol_app(agent), server_config)
 
 
 if __name__ == "__main__":

@@ -6,8 +6,11 @@ requires-python = ">=3.13"
 dependencies = [
     "azure-monitor-opentelemetry",
     "opentelemetry-instrumentation-httpx",
-    "agent-framework-foundry",
-    "agent-framework-foundry-hosting>=1.0.0b260813",
+    "agent-framework-foundry==2.1.0",
+    "agent-framework-foundry-hosting-responses==1.0.0rc1",
+    "agent-framework-foundry-hosting-a2a==1.0.0a261215",
+    "hypercorn",
+    "starlette",
     "httpx",
     "pydantic",
     "debugpy",

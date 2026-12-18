@@ -2,12 +2,13 @@
 
 Use only modules with current captured evidence. Say "repository-ready,"
 "configured," "previously captured," "live" or "not enabled" explicitly.
-Do not open with a claim that the Ignite refresh is already deployed.
+The core gateway/IQ/native-A2A runtime refresh is deployed; quality gates are
+not implied by deployment. Read the current verification inventory first.
+Recovery/consequential actions and optional advanced labs are excluded.
 
 1. **Set the boundary.** "The claims core is privately connected; we enter
    through the existing jump host. The historical advisor uses shared APIM;
-   the refresh targets a dedicated standalone Azure AI Gateway. Show that
-   route only after it is deployed and evidenced. Neither route governs
+   advisor 11 now uses the dedicated standalone Azure AI Gateway. Neither route governs
    every hosted model/tool call.
    Public telemetry ingestion is a disclosed demo exception; Memory lives
    in a different public sandbox."
@@ -18,8 +19,8 @@ Do not open with a claim that the Ignite refresh is already deployed.
    If deployed and verified, switch to the separate IQ-enabled triage run
    and show real knowledge-base references/activity. "This module uses
    model-free extractive retrieval; graphs and planning are separate."
-   With the new gateway verified, show `insurance-chat`, the two managed-identity
-   hops and an isolated identity-limit 429. State networking/Foundry rollout
+   With the new gateway verified, show `insurance-chat` and the two managed-identity
+   hops. Show an isolated identity-limit 429 only if captured in the current inventory. State networking/Foundry rollout
    gates; demonstrate routing/failover only with actual approved backends.
    MCP controls and chargeback require their own configured, evidenced lab.
 3. **Report and correct a claim.** Use the synthetic holdout FNOL. Show
@@ -40,7 +41,7 @@ Do not open with a claim that the Ignite refresh is already deployed.
    only if completed. Explain holdout isolation, critical regression gates,
    observed serving version and rollback. If no completed optimizer run
    exists, show the configuration wiring as preparation, not an outcome.
-7. **Choose one optional lab.** Voice, graphs, Memory or fleet/cost controls
+7. **Discuss, do not deploy, optional labs.** Voice, graphs, Memory or fleet/cost controls
    should answer a customer question, not interrupt the core story. State
    preview/access/region constraints and any boundary transition before
    moving into the sandbox.

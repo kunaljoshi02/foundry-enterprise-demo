@@ -8,14 +8,15 @@ from typing import Annotated
 
 import httpx
 from agent_framework import Agent
-from agent_framework.foundry import FoundryChatClient
-from agent_framework_foundry_hosting import FoundryToolbox, ResponsesHostServer
+from agent_framework.foundry import FoundryChatClient, FoundryToolbox, ResponsesHostServer
 from azure.identity import DefaultAzureCredential
 from azure.ai.agentserver.optimization import load_config
 from pydantic import Field
 
 from agent_protocols import (
     build_a2a_request,
+    FoundryCallContext,
+    foundry_call_headers,
     extract_responses_text,
     is_hosted_agent_a2a_unsupported,
     require_a2a_success,
@@ -102,6 +103,7 @@ async def load_insurance_skill(
             headers={
                 "Authorization": "Bearer " + token,
                 "Content-Type": "application/json",
+                **foundry_call_headers(),
             },
             json=payload,
         )
@@ -132,6 +134,7 @@ async def adjudicate_claim(
                 "Authorization": "Bearer " + token,
                 "Content-Type": "application/json",
                 "A2A-Version": "1.0",
+                **foundry_call_headers(),
             },
             json=payload,
         )
@@ -154,6 +157,7 @@ async def adjudicate_claim(
                 headers={
                     "Authorization": "Bearer " + token,
                     "Content-Type": "application/json",
+                    **foundry_call_headers(),
                 },
                 json={"input": claim_summary},
             )
@@ -210,7 +214,15 @@ async def main():
     if grounding is not None:
         instructions += "\nUse retrieve_policy_evidence for grounding. Never silently substitute Search if IQ fails."
     print(f"Agent config source={config.source}; model={config.model}", flush=True)
-    toolbox = FoundryToolbox(_credential)
+    toolbox = FoundryToolbox(
+        _credential,
+        url=TOOLBOX_ENDPOINT,
+        approval_mode=lambda tool: (
+            "never_require"
+            if tool.name in {"aifoundrydemo3zbzsearch", "external-risk-search", "insurance-calculator"}
+            else "always_require"
+        ),
+    )
 
     client = FoundryChatClient(
         project_endpoint=os.environ["FOUNDRY_PROJECT_ENDPOINT"],
@@ -229,6 +241,7 @@ async def main():
     )
 
     server = ResponsesHostServer(agent)
+    server.add_middleware(FoundryCallContext)
     await server.run_async()
 
 

@@ -6,7 +6,7 @@ agent:
 dataset:
   name: claims-intake-triage-agent-smoke
   version: "1.0"
-  local_uri: .foundry/datasets/claims-intake-triage-agent-smoke
+  local_uri: .foundry/datasets/claims-intake-triage-agent-smoke/claims-intake-triage-agent-smoke_dg.jsonl
 options:
   eval_model: gpt-4.1
 max_samples: 15

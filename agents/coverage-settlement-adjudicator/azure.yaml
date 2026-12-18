@@ -3,7 +3,7 @@
 requiredVersions:
     azd: '>=1.27.1'
     extensions:
-        azure.ai.agents: '>=1.0.0-beta.9'
+        azure.ai.agents: '>=1.0.0-beta.12'
 name: coverage-settlement-adjudicator
 services:
     agent-framework-agent-basic-responses:
@@ -18,6 +18,7 @@ services:
             AZURE_AI_MODEL_DEPLOYMENT_NAME: ${AZURE_AI_MODEL_DEPLOYMENT_NAME}
             TOOLBOX_ENDPOINT: ${TOOLBOX_ENDPOINT}
             ENABLE_SENSITIVE_DATA: "false"
+            PYTHONNOUSERSITE: "1"
         codeConfiguration:
             dependencyResolution: remote_build
             entryPoint: main.py
@@ -29,15 +30,25 @@ services:
         description: Insurance coverage determination and settlement adjudication specialist.
         kind: hosted
         name: coverage-settlement-adjudicator
+        policies:
+            - type: rai_policy
+              raiPolicyName: /subscriptions/b55aa044-0dd2-46bf-9ef5-31d5c3dee20c/resourceGroups/rg-foundry-demo/providers/Microsoft.CognitiveServices/accounts/aifoundrydemo3zbz/raiPolicies/insurance-hosted-egress-audit
         protocols:
             - protocol: responses
               version: 2.0.0
             - protocol: a2a
               version: 1.0.0
         agentEndpoint:
+            versionSelector:
+                versionSelectionRules:
+                    - type: FixedRatio
+                      agentVersion: "10"
+                      trafficPercentage: 100
             protocols:
                 - responses
                 - a2a
+            authorizationSchemes:
+                - type: Entra
         agentCard:
             description: "Determines policy coverage, checks exclusions, and calculates indicative settlement amounts for insurance claims."
             version: "1.0"
