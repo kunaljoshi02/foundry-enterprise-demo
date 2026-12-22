@@ -1,6 +1,8 @@
 import unittest
+import base64
+import json
 
-from publish_policy_channels import channel_endpoint
+from publish_policy_channels import channel_endpoint, require_delegated_token
 
 
 class ChannelEndpointTests(unittest.TestCase):
@@ -26,6 +28,20 @@ class ChannelEndpointTests(unittest.TestCase):
     def test_requires_existing_direct_client_authorization(self):
         with self.assertRaises(ValueError):
             channel_endpoint({})
+
+    def test_catalog_identity_rejects_application_only_and_wrong_tenant_tokens(self):
+        tenant = "48640a7a-0e09-4f2d-87c1-d483b3c9519d"
+        for claims in (
+            {"tid": tenant, "idtyp": "app"},
+            {"tid": tenant},
+            {"tid": "other", "scp": "user_impersonation"},
+        ):
+            token = "header." + base64.urlsafe_b64encode(json.dumps(claims).encode()).decode().rstrip("=") + ".signature"
+            with self.assertRaises(ValueError):
+                require_delegated_token(token)
+        claims = {"tid": tenant, "scp": "user_impersonation"}
+        token = "header." + base64.urlsafe_b64encode(json.dumps(claims).encode()).decode().rstrip("=") + ".signature"
+        require_delegated_token(token)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 """Publish the fixed policy advisor through Foundry's scoped Microsoft 365 channel."""
 
 import argparse
+import base64
 import copy
 import io
 import json
@@ -73,11 +74,21 @@ def validate_package(content):
     return manifest
 
 
+def require_delegated_token(token):
+    # Credential provenance comes from AzureCliCredential; never log the token.
+    claims = json.loads(base64.urlsafe_b64decode(token.split(".")[1] + "==="))
+    if claims.get("idtyp") == "app" or not claims.get("scp"):
+        raise ValueError("Microsoft 365 requires a delegated user token, not managed identity.")
+    if claims.get("tid") != "48640a7a-0e09-4f2d-87c1-d483b3c9519d":
+        raise ValueError("Publishing identity belongs to a different tenant.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("prepare", "publish", "status", "restore"))
+    parser.add_argument("action", choices=("prepare", "package", "publish", "status", "restore"))
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--user-auth", action="store_true", help="Use the jump host's signed-in Azure CLI user exclusively.")
     parser.add_argument(
         "--publisher-user-confirmed", action="store_true",
         help="Confirm execution uses the intended interactive user's Azure identity, not VM MI.",
@@ -87,14 +98,31 @@ def main():
     if args.action != "status" and not args.apply:
         print(json.dumps({"status": "plan_only", "action": args.action, "request": REQUEST}))
         return
+    if args.action in ("package", "publish") and not args.user_auth:
+        raise ValueError("Package validation and catalog publication require --user-auth.")
     if args.action == "publish" and not args.publisher_user_confirmed:
         raise ValueError("Shared catalog ownership requires the intended user's publishing identity.")
+    if args.action == "publish" and (args.output_dir / "publish-response.json").exists():
+        raise ValueError("A publish response already exists; inspect catalog state before republishing.")
     client = Client()
+    if args.user_auth:
+        from azure.identity import AzureCliCredential
+
+        client.credential.close()
+        client.credential = AzureCliCredential(
+            tenant_id="48640a7a-0e09-4f2d-87c1-d483b3c9519d", process_timeout=60,
+        )
     url = PROJECT + f"/agents/{AGENT}"
     result = {"action": args.action, "agent": AGENT, "expected_version": VERSION}
     try:
         current = client.request("GET", url + "?api-version=v1")
         original = current["agent_endpoint"]
+        if args.action in ("package", "publish"):
+            require_delegated_token(client.credential.get_token("https://ai.azure.com/.default").token)
+            if not original.get("protocol_configuration", {}).get("activity", {}).get("enable_m365_public_endpoint"):
+                raise ValueError("Prepare the private-project Activity endpoint first.")
+            if {"type": "BotServiceRbac"} not in original.get("authorization_schemes", []):
+                raise ValueError("Expected Shared BotServiceRbac authorization is missing.")
         expected = [{"type": "FixedRatio", "agent_version": VERSION, "traffic_percentage": 100}]
         if original["version_selector"]["version_selection_rules"] != expected:
             raise ValueError("Advisor serving route changed; inspect before publishing.")
@@ -124,6 +152,7 @@ def main():
             if "2.3" not in text or "2.4" not in text:
                 raise ValueError("Advisor preparation smoke lacks governing citations.")
             result.update(status="channel_configured", endpoint=after, response_id=response["id"])
+        elif args.action == "package":
             # Client.request parses JSON; packages require an authenticated binary read.
             token = client.credential.get_token("https://ai.azure.com/.default").token
             package = client.http.post(

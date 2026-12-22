@@ -26,6 +26,12 @@ and reversible, explicitly authorized temporary public Foundry access.
 > Microsoft Private Endpoint approval. Shared APIM is unchanged.
 > Existing as-built evidence below predates this refresh.
 
+> **Teams / Microsoft 365 Copilot, 2026-12-22:** advisor 11 now has the
+> source-filtered public Activity route with `BotServiceRbac`; existing
+> Responses/Entra access and the private account are preserved. **Catalog
+> publication is pending delegated user sign-in**: Microsoft 365 rejected the
+> VM's application-only identity. See [the publishing runbook](docs/publish-policy-channels.md).
+
 > 📘 **Start here:** [`docs/foundry-enterprise-demo-plan.md`](docs/foundry-enterprise-demo-plan.md) — the full deployment plan, architecture, golden paths, demo runbook and as-built appendices.
 >
 > 🔭 **Observability & field gotchas:** [`docs/observability-runbook.md`](docs/observability-runbook.md) — why App Insights stays empty, the AMPLS decision, APIM token metrics, endpoint/versioning traps.
